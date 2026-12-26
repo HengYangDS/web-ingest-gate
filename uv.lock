@@ -2271,6 +2271,7 @@ wheels = [
 [[package]]
 name = "web-ingest-gate"
 source = { editable = "." }
+default-groups = ["benchmark", "dev"]
 dependencies = [
     { name = "certifi" },
     { name = "cryptography" },

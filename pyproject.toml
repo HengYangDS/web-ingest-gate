@@ -27,6 +27,9 @@ packages = ["src/web_ingestion"]
 
 [tool.uv]
 package = true
+# The behavior proof syncs its scratch environment with the default groups, so the benchmark
+# libraries stay in every development and proof environment while runtime dependencies stay lean.
+default-groups = ["dev", "benchmark"]
 exclude-newer = "24 hours"
 # The repository runs and is released on macOS and Linux; the lock resolves for no other system.
 environments = ["sys_platform == 'darwin'", "sys_platform == 'linux'"]
