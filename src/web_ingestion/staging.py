@@ -99,7 +99,7 @@ class StageStore:
         page_url: str | None = None,
         page_url_sha256: str | None = None,
     ) -> Path:
-        """Write a signed refusal receipt; a target that did not pass validation is kept only as a digest."""
+        """Write a signed refusal receipt; an unvalidated target is kept only as a digest."""
         record: dict[str, Any] = {
             "refusal_id": secrets.token_hex(12),
             "requested_url_sha256": requested_url_sha256,

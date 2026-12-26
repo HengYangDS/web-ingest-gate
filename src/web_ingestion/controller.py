@@ -35,7 +35,7 @@ ADDRESS_REASONS = ("blocked_ip:", "unparseable_resolved_ip:")
 
 
 def _safe_reason(reason: str) -> str:
-    """Drop an IP address carried by a target refusal, so a refusal receipt never holds a private target."""
+    """Strip any IP address from a target refusal so no refusal receipt holds a private target."""
     for marker in ADDRESS_REASONS:
         head, separator, _tail = reason.partition(marker)
         if separator:

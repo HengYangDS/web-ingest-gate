@@ -270,6 +270,7 @@ if __name__ == "__main__":
 class VerifyReceiptTests(unittest.TestCase):
     def _record(self):
         import hashlib
+
         from web_ingestion import declarations
 
         return {

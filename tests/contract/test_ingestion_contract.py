@@ -221,7 +221,8 @@ def _workloads(
     }
 
 
-PUBLIC_RESOLVER = lambda host: ["93.184.216.34"]  # noqa: E731
+def PUBLIC_RESOLVER(host):
+    return ["93.184.216.34"]
 
 
 class ControllerReceiptTests(unittest.TestCase):

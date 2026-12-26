@@ -57,7 +57,8 @@ def _workloads(
     }
 
 
-PUBLIC_RESOLVER = lambda host: ["93.184.216.34"]  # noqa: E731
+def PUBLIC_RESOLVER(host):
+    return ["93.184.216.34"]
 
 
 class RefusalReceiptTests(unittest.TestCase):
@@ -112,6 +113,7 @@ class RefusalReceiptTests(unittest.TestCase):
 
     def test_credentialed_request_refusal_persists_no_credential_or_private_target(self):
         import hashlib
+
         from web_ingestion import IngestionError
 
         controller = self._controller()
@@ -134,6 +136,7 @@ class RefusalReceiptTests(unittest.TestCase):
 
     def test_private_target_refusal_keeps_no_private_target_value(self):
         import hashlib
+
         from web_ingestion import IngestionError
 
         controller = self._controller()
