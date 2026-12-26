@@ -162,6 +162,24 @@ class ReceiptAssertionTests(unittest.TestCase):
             with self.assertRaisesRegex(validation.ValidationFailure, "drifted"):
                 validation.load_workloads(path)
 
+    def test_an_additional_authorized_workload_stays_out_of_the_reviewed_set(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "workloads.json"
+            document = json.loads(validation.ALLOWLIST.read_text(encoding="utf-8"))
+            document["workloads"].append(
+                {
+                    "id": "extra-admitted-workload",
+                    "url": "https://example.org/",
+                    "purpose": "extra admitted workload for the reviewed-set boundary test",
+                    "mode": "static",
+                    "max_pages": 1,
+                    "timeout_seconds": 30,
+                }
+            )
+            path.write_text(json.dumps(document), encoding="utf-8")
+            loaded = validation.load_workloads(path)
+        self.assertEqual(set(loaded), set(validation.WORKLOAD_IDS))
+
 
 class LoopbackProbeTests(unittest.TestCase):
     def probe(self, status):

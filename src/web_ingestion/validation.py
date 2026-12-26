@@ -75,12 +75,12 @@ def _require(condition: object, message: str) -> None:
 
 
 def load_workloads(path: Path = ALLOWLIST) -> dict[str, dict[str, Any]]:
-    """Read only the reviewed allowlist and refuse any drift in its workload set."""
+    """Read the reviewed workloads from the allowlist and refuse a missing reviewed workload."""
     document = json.loads(path.read_text(encoding="utf-8"))
     _require(document.get("schema") == ALLOWLIST_SCHEMA, "unexpected authorized-workloads schema")
     workloads = {item["id"]: item for item in document.get("workloads", [])}
-    _require(set(workloads) == WORKLOAD_IDS, "authorized workload set drifted")
-    return workloads
+    _require(WORKLOAD_IDS <= set(workloads), "authorized workload set drifted")
+    return {key: value for key, value in workloads.items() if key in WORKLOAD_IDS}
 
 
 def request_for(workload: dict[str, Any]) -> IngestionRequest:

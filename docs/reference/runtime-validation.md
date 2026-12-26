@@ -10,6 +10,10 @@ relations: {}
 Full Firecrawl proof is deliberately separate from generic CI. It requires the reviewed local
 images, a Docker engine, explicit runtime authorization and the fixed public workload declaration.
 
+The reviewed workload set is `static-example-domain`, `browser-quotes-js` and `crawl-quotes`.
+`system/policies/authorized-workloads.json` may also list other admitted workloads; `validate-workloads`
+requires the three reviewed workloads to be present and runs only those three.
+
 Acquire the reviewed images once. Every image in the Compose projection is a digest reference, so
 the pull fetches exactly the reviewed objects. Compose skips services whose `pull_policy` is
 `never`, so the pull applies the `always` policy:

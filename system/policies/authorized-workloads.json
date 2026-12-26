@@ -25,6 +25,14 @@
       "mode": "crawl",
       "max_pages": 10,
       "timeout_seconds": 120
+    },
+    {
+      "id": "recruitment-spark-releases",
+      "url": "https://spark.apache.org/releases/",
+      "purpose": "check the Apache Spark release line cited by the data-stack-paradigm-research-engineer open-book fixed-version materials (Q01: Spark 4.0.x, DuckDB 1.4.x, Trino 476) against the official release page, as fixed-version and source calibration evidence",
+      "mode": "static",
+      "max_pages": 1,
+      "timeout_seconds": 45
     }
   ]
 }

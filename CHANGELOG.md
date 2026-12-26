@@ -8,6 +8,10 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Added
 
+- Authorized workload `recruitment-spark-releases` (`https://spark.apache.org/releases/`, static
+  mode, one page, 45 s) for the data-department-recruitment consumer pilot. `web-ingest
+validate-workloads` requires the three reviewed workloads to be present in the declaration and
+  runs only those three.
 - Receipt authenticity: each stage root owns an Ed25519 issuer key
   (`<stage-root>/issuer/ed25519.key`, public key beside it); staged, promoted and refusal receipts
   carry `issuer_key_id` and `signature`, and `web-ingest verify-receipt` verifies a receipt offline
