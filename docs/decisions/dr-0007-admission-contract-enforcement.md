@@ -40,7 +40,7 @@ The declared contract is enforced by the runtime:
 - Crawl returns every extracted page and admits each page on its own target and robots decision;
   each admitted page is staged as its own receipt and each denied page leaves a refusal receipt.
 - Each staged and promoted receipt is signed with a per-stage-root Ed25519 issuer key; an offline
-  `web-ingest verify-receipt` command checks it against the exported public key, and `promote`
+  receipt verification command checks it against the exported public key, and `promote`
   refuses an unsigned, tampered or wrong-policy-version receipt.
 - Benchmark libraries stay in the `benchmark` dependency group and out of runtime dependencies.
 
