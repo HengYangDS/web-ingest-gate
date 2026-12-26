@@ -49,4 +49,4 @@
 - [x] 5.2 Update `docs/reference/contracts.md`, `docs/reference/cli.md`, `docs/reference/admission.md`
       and `CHANGELOG.md` to state the implemented contract; add DR-0007 recording the enforcement
       decisions. Done when `check_documentation.py` passes.
-- [ ] 5.3 Run every command of the `check` task on the lane head. Done when each exits 0.
+- [x] 5.3 Run every command of the `check` task on the lane head. Done when each exits 0.
