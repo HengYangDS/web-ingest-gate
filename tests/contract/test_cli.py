@@ -67,7 +67,7 @@ class BrowserRouteTests(unittest.TestCase):
         from web_ingestion.cli import main
         from web_ingestion.contracts import IngestionOutcome
 
-        outcome = IngestionOutcome("request", "firecrawl", Path("/tmp/stage/staging/r.json"), "")
+        outcome = IngestionOutcome("request", "firecrawl", (Path("/tmp/stage/staging/r.json"),), "")
         with (
             patch("web_ingestion.cli.IngestionController.preflight") as preflight,
             patch("web_ingestion.cli.stage_with_firecrawl", return_value=outcome) as runtime,
@@ -174,7 +174,7 @@ class BrowserRouteTests(unittest.TestCase):
             def isatty(self) -> bool:
                 return True
 
-        outcome = IngestionOutcome("request", "static", Path("/tmp/my stage/staging/r.json"), "")
+        outcome = IngestionOutcome("request", "static", (Path("/tmp/my stage/staging/r.json"),), "")
         printed = Terminal()
         with (
             patch("web_ingestion.cli.IngestionController") as controller,
@@ -265,3 +265,121 @@ STATIC_ARGS = [
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VerifyReceiptTests(unittest.TestCase):
+    def _record(self):
+        import hashlib
+        from web_ingestion import declarations
+
+        return {
+            "candidate": "trafilatura",
+            "request_id": "a" * 24,
+            "workload_id": "static-example-domain",
+            "purpose": "verify a signed receipt offline",
+            "route": "trafilatura",
+            "requested_url": "https://example.com/",
+            "final_url": "https://example.com/",
+            "source_url": "https://example.com/",
+            "content_sha256": hashlib.sha256(b"fixture").hexdigest(),
+            "status": "success",
+            "content_type": "text/html",
+            "fetched_at": "2026-07-14T00:00:00+00:00",
+            "parser_version": "trafilatura@fixture",
+            "robots_decision": "allowed",
+            "robots_reason": "robots_allowed",
+            "robots_sha256": "b" * 64,
+            "crawl_delay_seconds": 0.0,
+            "policy_decision": "admitted",
+            "policy_reason": "authorized_workload:static-example-domain",
+            "policy_version": declarations.policy_version(),
+            "redirect_chain": ["https://example.com/"],
+            "dedupe_decision": "unique",
+            "budget": {"max_pages": 1, "timeout_seconds": 30},
+            "page_index": 0,
+            "pages_discovered": 1,
+            "quality": {"characters": 7, "title_present": False, "discovered_count": 1},
+        }
+
+    def test_a_signed_receipt_verifies_and_a_tampered_one_is_refused(self):
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from web_ingestion.cli import main
+        from web_ingestion.staging import StageStore
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            staged = StageStore(root).stage(self._record())
+            public_key = root / "issuer" / "ed25519.pub.pem"
+            printed = io.StringIO()
+            with redirect_stdout(printed):
+                code = main(
+                    [
+                        "verify-receipt",
+                        "--receipt",
+                        str(staged),
+                        "--public-key",
+                        str(public_key),
+                        "--json",
+                    ]
+                )
+            self.assertEqual(code, 0)
+            document = json.loads(printed.getvalue())
+            self.assertIs(document["ok"], True)
+            self.assertEqual(document["verified"], "true")
+
+            tampered = json.loads(staged.read_text(encoding="utf-8"))
+            tampered["final_url"] = "https://example.com/elsewhere"
+            tampered_path = root / "tampered.json"
+            tampered_path.write_text(json.dumps(tampered), encoding="utf-8")
+            printed = io.StringIO()
+            with redirect_stdout(printed):
+                code = main(
+                    [
+                        "verify-receipt",
+                        "--receipt",
+                        str(tampered_path),
+                        "--public-key",
+                        str(public_key),
+                        "--json",
+                    ]
+                )
+            self.assertEqual(code, 1)
+            document = json.loads(printed.getvalue())
+            self.assertIs(document["ok"], False)
+            self.assertIn("signature_invalid", document["problem"]["evidence"])
+
+    def test_a_receipt_signed_by_another_issuer_is_refused(self):
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from web_ingestion.cli import main
+        from web_ingestion.staging import StageStore
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            staged = StageStore(root).stage(self._record())
+            other = StageStore(root / "other")
+            other.stage(self._record())
+            printed = io.StringIO()
+            with redirect_stdout(printed):
+                code = main(
+                    [
+                        "verify-receipt",
+                        "--receipt",
+                        str(staged),
+                        "--public-key",
+                        str(root / "other" / "issuer" / "ed25519.pub.pem"),
+                        "--json",
+                    ]
+                )
+            self.assertEqual(code, 1)
+            document = json.loads(printed.getvalue())
+            self.assertIn("issuer_key_mismatch", document["problem"]["evidence"])

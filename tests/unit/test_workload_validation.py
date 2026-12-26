@@ -39,15 +39,27 @@ class FakeHttpClient:
 
 def fixture_controller(**options):
     return IngestionController(
-        http_client=FakeHttpClient(), static_extractor=lambda _: STATIC_BODY, **options
+        http_client=FakeHttpClient(),
+        static_extractor=lambda _: STATIC_BODY,
+        resolver=lambda host: ["93.184.216.34"],
+        **options,
     )
 
 
-def fixture_firecrawl(request, stage_root):
-    def handler(admitted):
-        return f"Rendered {admitted.mode} fixture body", "Fixture", admitted.url, admitted.max_pages
+def fixture_firecrawl(request, stage_root, *, admitted=None):
+    from web_ingestion.contracts import ExtractedPage
 
-    return fixture_controller(browser_handler=handler).ingest(request, stage_root=stage_root)
+    def handler(admitted_request):
+        return [
+            ExtractedPage(
+                f"Rendered {admitted_request.mode} fixture body", "Fixture", admitted_request.url
+            )
+            for _ in range(admitted_request.max_pages)
+        ]
+
+    return fixture_controller(browser_handler=handler).ingest(
+        request, stage_root=stage_root, admitted=admitted
+    )
 
 
 @contextmanager
@@ -56,6 +68,8 @@ def fixture_runtime():
 
 
 def public_target(url, **_options):
+    if "127.0.0.1" in url:
+        return SimpleNamespace(allowed=False, canonical_url=url, reason="blocked_ip:127.0.0.1")
     return SimpleNamespace(allowed=True, canonical_url=url, reason="public_http_target")
 
 
@@ -92,7 +106,9 @@ class ValidationRunTests(unittest.TestCase):
             sorted(document["declarations"]),
             [
                 "system/policies/authorized-workloads.json",
+                "system/policies/ingestion-policy.json",
                 "system/projections/firecrawl-isolated-compose.yaml",
+                "system/projections/routing.json",
                 "system/supply-chain/firecrawl-provenance.json",
             ],
         )

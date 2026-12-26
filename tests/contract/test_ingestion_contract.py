@@ -173,10 +173,12 @@ class _FakeHttpClient:
         from web_ingestion import HttpFetch
         from web_ingestion.policy import RobotsDecision
 
+        self.calls = []
         self.robots = RobotsDecision(
             robots_allowed,
             "robots_allowed" if robots_allowed else "robots_disallow",
             None,
+            "c" * 64,
         )
         self.response = HttpFetch(
             requested_url="https://example.com/",
@@ -191,31 +193,74 @@ class _FakeHttpClient:
         )
 
     def fetch_robots(self, url: str, *, timeout_seconds: float):
+        self.calls.append(("robots", url))
         return self.robots
 
     def fetch(self, url: str, *, timeout_seconds: float, max_bytes: int):
+        self.calls.append(("fetch", url))
         return self.response
 
 
+def _workloads(
+    *,
+    url: str = "https://example.com/",
+    purpose: str = "validate the controlled static route",
+    mode: str = "static",
+    max_pages: int = 1,
+    timeout_seconds: int = 30,
+):
+    return {
+        "fixture-workload": {
+            "id": "fixture-workload",
+            "url": url,
+            "purpose": purpose,
+            "mode": mode,
+            "max_pages": max_pages,
+            "timeout_seconds": timeout_seconds,
+        }
+    }
+
+
+PUBLIC_RESOLVER = lambda host: ["93.184.216.34"]  # noqa: E731
+
+
 class ControllerReceiptTests(unittest.TestCase):
-    def _request(self):
+    # Shared helpers and receipt-shape tests; refusal receipts live in test_refusal_receipts.py.
+    def _request(self, **overrides):
         from web_ingestion import IngestionRequest
 
-        return IngestionRequest(
-            url="https://example.com/",
-            purpose="validate the controlled static route",
-            mode="static",
-            max_pages=1,
-            timeout_seconds=30,
-        )
+        values = {
+            "url": "https://example.com/",
+            "purpose": "validate the controlled static route",
+            "mode": "static",
+            "max_pages": 1,
+            "timeout_seconds": 30,
+        }
+        values.update(overrides)
+        return IngestionRequest(**values)
 
-    def test_stages_body_redacted_receipt_with_operational_fields(self):
+    def _controller(self, http_client=None, **options):
         from web_ingestion import IngestionController
 
-        controller = IngestionController(
-            http_client=_FakeHttpClient(),
+        return IngestionController(
+            http_client=http_client or _FakeHttpClient(),
             static_extractor=lambda _: "Useful fixture body with sufficient quality.",
+            workloads=options.pop("workloads", _workloads()),
+            resolver=PUBLIC_RESOLVER,
+            **options,
         )
+
+    def _refusals(self, root: Path):
+        directory = root / "refusals"
+        if not directory.exists():
+            return []
+        return [
+            json.loads(path.read_text(encoding="utf-8"))
+            for path in sorted(directory.glob("*.json"))
+        ]
+
+    def test_stages_body_redacted_receipt_with_operational_fields(self):
+        controller = self._controller()
         with tempfile.TemporaryDirectory() as directory:
             outcome = controller.ingest(self._request(), stage_root=Path(directory))
             persisted = json.loads(outcome.stage_receipt.read_text(encoding="utf-8"))
@@ -223,6 +268,16 @@ class ControllerReceiptTests(unittest.TestCase):
         self.assertEqual(outcome.route, "trafilatura")
         self.assertEqual(persisted["status"], "success")
         self.assertEqual(persisted["purpose"], "validate the controlled static route")
+        self.assertEqual(persisted["workload_id"], "fixture-workload")
+        self.assertEqual(persisted["policy_decision"], "admitted")
+        self.assertEqual(persisted["policy_reason"], "authorized_workload:fixture-workload")
+        self.assertEqual(persisted["robots_decision"], "allowed")
+        self.assertEqual(persisted["robots_reason"], "robots_allowed")
+        self.assertEqual(persisted["robots_sha256"], "c" * 64)
+        self.assertEqual(len(persisted["policy_version"]), 64)
+        self.assertEqual(persisted["page_index"], 0)
+        self.assertIn("issuer_key_id", persisted)
+        self.assertIn("signature", persisted)
         self.assertEqual(persisted["dedupe_decision"], "unique")
         self.assertEqual(
             persisted["redirect_chain"],
@@ -233,83 +288,41 @@ class ControllerReceiptTests(unittest.TestCase):
         self.assertNotIn("html", persisted)
 
     def test_duplicate_content_is_staged_but_cannot_be_promoted(self):
-        from web_ingestion import IngestionController
         from web_ingestion.policy import PromotionError
         from web_ingestion.staging import StageStore
 
-        controller = IngestionController(
-            http_client=_FakeHttpClient(),
-            static_extractor=lambda _: "Useful fixture body with sufficient quality.",
-        )
+        controller = self._controller()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            controller.ingest(self._request(), stage_root=root)
+            first = controller.ingest(self._request(), stage_root=root)
             duplicate = controller.ingest(self._request(), stage_root=root)
             persisted = json.loads(duplicate.stage_receipt.read_text(encoding="utf-8"))
 
+            first_record = json.loads(first.stage_receipt.read_text(encoding="utf-8"))
+            self.assertNotEqual(first_record["request_id"], persisted["request_id"])
             self.assertEqual(persisted["status"], "duplicate")
             self.assertEqual(persisted["dedupe_decision"], "duplicate")
             with self.assertRaises(PromotionError):
                 StageStore(root).promote(duplicate.stage_receipt, explicit_confirmation=True)
 
-    def test_robots_denial_and_unapproved_content_type_fail_closed(self):
-        from web_ingestion import IngestionController, IngestionError
-
-        denied = IngestionController(http_client=_FakeHttpClient(robots_allowed=False))
-        wrong_type = IngestionController(
-            http_client=_FakeHttpClient(content_type="application/octet-stream")
-        )
-        with tempfile.TemporaryDirectory() as directory:
-            with self.assertRaisesRegex(IngestionError, "robots_disallow"):
-                denied.ingest(self._request(), stage_root=Path(directory))
-            with self.assertRaisesRegex(IngestionError, "content_type"):
-                wrong_type.ingest(self._request(), stage_root=Path(directory))
-
-    def test_firecrawl_result_target_is_revalidated_before_staging(self):
-        from web_ingestion import IngestionController, IngestionError, IngestionRequest
-
-        request = IngestionRequest(
-            url="https://example.com/",
-            purpose="validate returned Firecrawl source target",
-            mode="browser",
-            max_pages=1,
-            timeout_seconds=30,
-        )
-        controller = IngestionController(
-            http_client=_FakeHttpClient(),
-            browser_handler=lambda _: (
-                "fixture content",
-                "Fixture",
-                "http://127.0.0.1/private",
-                1,
-            ),
-        )
-        with tempfile.TemporaryDirectory() as directory:
-            with self.assertRaisesRegex(IngestionError, "firecrawl_result_target:blocked_ip"):
-                controller.ingest(request, stage_root=Path(directory))
-
     def test_firecrawl_result_cannot_exceed_the_approved_page_budget(self):
-        from web_ingestion import IngestionController, IngestionError, IngestionRequest
+        from web_ingestion import ExtractedPage, IngestionError
 
-        request = IngestionRequest(
-            url="https://example.com/",
-            purpose="validate returned Firecrawl page budget",
-            mode="browser",
-            max_pages=1,
-            timeout_seconds=30,
-        )
-        controller = IngestionController(
-            http_client=_FakeHttpClient(),
-            browser_handler=lambda _: (
-                "fixture content",
-                "Fixture",
-                "https://example.com/final",
-                2,
-            ),
+        controller = self._controller(
+            workloads=_workloads(mode="browser", purpose="validate returned Firecrawl page budget"),
+            browser_handler=lambda _: [
+                ExtractedPage("first", "One", "https://example.com/one"),
+                ExtractedPage("second", "Two", "https://example.com/two"),
+            ],
         )
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaisesRegex(IngestionError, "discovered_count_exceeds_page_budget"):
-                controller.ingest(request, stage_root=Path(directory))
+                controller.ingest(
+                    self._request(
+                        mode="browser", purpose="validate returned Firecrawl page budget"
+                    ),
+                    stage_root=Path(directory),
+                )
 
 
 if __name__ == "__main__":

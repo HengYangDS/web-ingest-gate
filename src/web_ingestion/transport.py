@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import ssl
 import time
 import urllib.error
@@ -12,7 +13,7 @@ from urllib.parse import urljoin, urlsplit
 import certifi
 
 from .contracts import HttpFetch, IngestionError, RawHttpResponse
-from .policy import INGESTION_AGENT, TargetPolicy, evaluate_robots, validate_target
+from .policy import TargetPolicy, evaluate_robots, ingestion_agent, validate_target
 
 
 def default_transport(url: str, *, timeout_seconds: float, max_bytes: int) -> RawHttpResponse:
@@ -20,7 +21,7 @@ def default_transport(url: str, *, timeout_seconds: float, max_bytes: int) -> Ra
         def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
             return None
 
-    request = urllib.request.Request(url, headers={"User-Agent": INGESTION_AGENT})
+    request = urllib.request.Request(url, headers={"User-Agent": ingestion_agent()})
     # The locked roots decide TLS trust, so a host's own bundle neither admits nor refuses a target.
     locked_roots = ssl.create_default_context(cafile=certifi.where())
     opener = urllib.request.build_opener(
@@ -93,12 +94,21 @@ class SafeHttpClient:
     def fetch_robots(self, url: str, *, timeout_seconds: float):
         parts = urlsplit(url)
         robots_url = f"{parts.scheme}://{parts.netloc}/robots.txt"
+        agent = ingestion_agent()
         try:
             response = self.fetch(robots_url, timeout_seconds=timeout_seconds, max_bytes=256 * 1024)
         except IngestionError as exc:
             if str(exc) == "http_status:404":
-                return evaluate_robots("", url, user_agent=INGESTION_AGENT)
+                return evaluate_robots(
+                    "",
+                    url,
+                    user_agent=agent,
+                    source_digest=hashlib.sha256(b"").hexdigest(),
+                )
             raise IngestionError(f"robots_unavailable:{exc}") from exc
         return evaluate_robots(
-            response.body.decode("utf-8", errors="replace"), url, user_agent=INGESTION_AGENT
+            response.body.decode("utf-8", errors="replace"),
+            url,
+            user_agent=agent,
+            source_digest=hashlib.sha256(response.body).hexdigest(),
         )

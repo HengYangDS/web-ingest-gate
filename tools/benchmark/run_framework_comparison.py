@@ -405,10 +405,11 @@ def firecrawl_case(case: dict[str, Any], endpoint: str) -> tuple[str | None, str
         raise RuntimeError(f"Firecrawl target rejected by admission policy: {target.reason}")
     client = FirecrawlClient(endpoint)
     if case["name"] == "crawl":
-        result = client.crawl(target.canonical_url, max_pages=case["max_pages"])
+        pages = client.crawl(target.canonical_url, max_pages=case["max_pages"])
     else:
-        result = client.scrape(target.canonical_url)
-    return result.content, result.title, result.final_url, result.discovered_count
+        pages = client.scrape(target.canonical_url)
+    first = pages[0]
+    return first.content, first.title, first.final_url, len(pages)
 
 
 def execute(

@@ -6,8 +6,37 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Receipt authenticity: each stage root owns an Ed25519 issuer key
+  (`<stage-root>/issuer/ed25519.key`, public key beside it); staged, promoted and refusal receipts
+  carry `issuer_key_id` and `signature`, and `web-ingest verify-receipt` verifies a receipt offline
+  against a public key file. `promote` refuses an unsigned, tampered or wrong-policy-version
+  receipt and re-signs the promoted record.
+- Body-redacted refusal receipts under `<stage-root>/refusals/` for every admission refusal, with a
+  new `refusal-receipt` schema; the refusal carries its stage, reason, workload id when known and
+  page URL when known.
+
 ### Changed
 
+- Admission decisions in receipts are real: `ingest` matches the request against
+  `system/policies/authorized-workloads.json` and records `workload_id`; `ingestion-policy.json`
+  and `routing.json` are read at runtime and receipts record `policy_version`; robots.txt is
+  fetched and evaluated before the page request and the receipt records `robots_decision`,
+  `robots_reason`, `robots_sha256` and `crawl_delay_seconds`; `policy_decision` and
+  `policy_reason` record the admission taken, not constants. The user agent becomes
+  `WebIngestGate/1.0`; `application/pdf` is no longer an allowed media type and `text/markdown`
+  names adapter-extracted pages.
+- Crawl admits every extracted page: each page is validated for target and robots on its own URL,
+  staged as its own receipt with `page_index` and `pages_discovered`, or refused with a refusal
+  receipt. `request_id` is fresh per execution; duplicate content is still detected by
+  `content_sha256`.
+- `crawl4ai`, `crawlee[playwright]` and `scrapy` move from runtime dependencies to the `benchmark`
+  dependency group; `cryptography` is a runtime dependency. `mise run bootstrap`, `mise run check`,
+  the `web-ingest-gate-tests` proof gate and the README, AGENTS.md and first-run test commands
+  install the `benchmark` group. New runtime-validation evidence carries the schema id
+  `web-ingest-gate-runtime-validation-v3` and digests `ingestion-policy.json` and `routing.json`
+  as well.
 - The repository runs ETHOS 0.3.0-beta.1: `.config/mise/config.toml` declares it in place of
   0.2.0, and native `mise lock` holds it. `openspec/config.yaml` gains the paradigm's shared
   design rule on derived measures and protected outcomes. `uv.lock` moves crawl4ai to 0.9.7,

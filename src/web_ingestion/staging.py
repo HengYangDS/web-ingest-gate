@@ -1,12 +1,22 @@
-"""Filesystem-only receipt staging and explicit promotion."""
+"""Filesystem-only receipt staging, signing and explicit promotion."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import secrets
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
+from . import declarations
+from .integrity import (
+    IntegrityError,
+    load_issuer,
+    load_or_create_issuer,
+    sign_record,
+    verify_record,
+)
 from .policy import (
     FORBIDDEN_PERSISTENCE_FIELDS,
     STAGE_OPERATIONAL_FIELDS,
@@ -46,28 +56,72 @@ def validate_stage_record(record: dict[str, object]) -> None:
 
 
 class StageStore:
-    """A filesystem-only staging ledger with explicit, non-RAG promotion."""
+    """A filesystem-only staging ledger with signed receipts and explicit, non-RAG promotion."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
         self.staging_dir = root / "staging"
         self.promotion_dir = root / "promoted"
+        self.refusal_dir = root / "refusals"
+        self.issuer_dir = root / "issuer"
 
-    def stage(self, record: dict[str, object]) -> Path:
+    def _write(self, path: Path, record: dict[str, Any]) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps(record, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+
+    def stage(self, record: dict[str, Any]) -> Path:
         validate_stage_record(record)
-        self.staging_dir.mkdir(parents=True, exist_ok=True)
         persisted = dict(record)
         persisted["promotion_state"] = "staged"
         persisted["staged_at"] = utc_now()
+        persisted = sign_record(persisted, load_or_create_issuer(self.issuer_dir))
         require_valid_named(persisted, "stage-receipt")
         normalized = json.dumps(
             persisted, ensure_ascii=False, sort_keys=True, separators=(",", ":")
         )
         path = self.staging_dir / f"{hashlib.sha256(normalized.encode('utf-8')).hexdigest()}.json"
-        path.write_text(
-            json.dumps(persisted, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-            encoding="utf-8",
-        )
+        self._write(path, persisted)
+        return path
+
+    def record_refusal(
+        self,
+        *,
+        stage: str,
+        reason: str,
+        requested_url_sha256: str,
+        purpose: str,
+        mode: str,
+        requested_url: str | None = None,
+        workload_id: str | None = None,
+        page_url: str | None = None,
+        page_url_sha256: str | None = None,
+    ) -> Path:
+        """Write a signed refusal receipt; a target that did not pass validation is kept only as a digest."""
+        record: dict[str, Any] = {
+            "refusal_id": secrets.token_hex(12),
+            "requested_url_sha256": requested_url_sha256,
+            "purpose": purpose.strip(),
+            "mode": mode,
+            "stage": stage,
+            "reason": reason,
+            "decided_at": utc_now(),
+            "policy_version": declarations.policy_version(),
+        }
+        if requested_url is not None:
+            record["requested_url"] = requested_url
+        if workload_id is not None:
+            record["workload_id"] = workload_id
+        if page_url_sha256 is not None:
+            record["page_url_sha256"] = page_url_sha256
+        if page_url is not None:
+            record["page_url"] = page_url
+        record = sign_record(record, load_or_create_issuer(self.issuer_dir))
+        require_valid_named(record, "refusal-receipt")
+        path = self.refusal_dir / f"{record['refusal_id']}.json"
+        self._write(path, record)
         return path
 
     def promote(self, stage_path: Path, *, explicit_confirmation: bool) -> Path:
@@ -80,6 +134,11 @@ class StageStore:
         if not isinstance(record, dict):
             raise PromotionError("staged record must be a JSON object")
         validate_stage_record(record)
+        issuer = load_issuer(self.issuer_dir)
+        try:
+            verify_record(record, issuer.public_key)
+        except IntegrityError as exc:
+            raise PromotionError(f"staged receipt is not authentic: {exc}") from exc
         if record.get("promotion_state") != "staged":
             raise PromotionError("only staged records may be promoted")
         if record.get("status") != "success":
@@ -90,15 +149,14 @@ class StageStore:
             raise PromotionError("policy must admit the record before promotion")
         if record.get("robots_decision") != "allowed":
             raise PromotionError("robots policy must allow the record before promotion")
+        if record.get("policy_version") != declarations.policy_version():
+            raise PromotionError("receipt was decided under a different policy version")
         if not is_allowed_content_type(str(record.get("content_type"))):
             raise PromotionError("content type is not eligible for promotion")
-        self.promotion_dir.mkdir(parents=True, exist_ok=True)
         record["promotion_state"] = "promoted"
         record["promoted_at"] = utc_now()
+        record = sign_record(record, issuer)
         require_valid_named(record, "promotion-receipt")
         output = self.promotion_dir / stage_path.name
-        output.write_text(
-            json.dumps(record, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-            encoding="utf-8",
-        )
+        self._write(output, record)
         return output

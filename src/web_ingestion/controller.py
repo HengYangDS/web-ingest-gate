@@ -1,47 +1,91 @@
-"""Request lifecycle and adapter routing for Web Ingest Gate."""
+"""Request lifecycle, admission decisions and adapter routing for Web Ingest Gate."""
 
 from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Callable
+import secrets
+from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import Any
 
+from . import declarations
 from .adapters.static import extract as default_static_extractor
 from .contracts import (
     MAX_RESPONSE_BYTES,
+    ExtractedPage,
     HttpFetch,
     IngestionError,
     IngestionOutcome,
     IngestionRequest,
 )
-from .policy import TargetPolicy, is_allowed_content_type, validate_target
+from .policy import (
+    RobotsDecision,
+    TargetPolicy,
+    canonicalize_url,
+    is_allowed_content_type,
+    validate_target,
+)
 from .staging import StageStore, utc_now
 from .transport import SafeHttpClient
 
+Resolved = Callable[[str], Iterable[str]]
+Admitted = tuple[HttpFetch, RobotsDecision, str]
+ADDRESS_REASONS = ("blocked_ip:", "unparseable_resolved_ip:")
+
+
+def _safe_reason(reason: str) -> str:
+    """Drop an IP address carried by a target refusal, so a refusal receipt never holds a private target."""
+    for marker in ADDRESS_REASONS:
+        head, separator, _tail = reason.partition(marker)
+        if separator:
+            return f"{head}{marker.rstrip(':')}"
+    return reason
+
+
+def match_workload(request: IngestionRequest, workloads: dict[str, dict[str, Any]]) -> str | None:
+    """Return the authorized workload id whose declared identity the request repeats exactly."""
+    requested_url = canonicalize_url(request.url)
+    for workload_id, entry in workloads.items():
+        if canonicalize_url(str(entry["url"])) != requested_url:
+            continue
+        if str(entry["purpose"]).strip() != request.purpose.strip():
+            continue
+        if str(entry["mode"]) != request.mode or int(entry["max_pages"]) != request.max_pages:
+            continue
+        if request.timeout_seconds > float(entry["timeout_seconds"]):
+            continue
+        return workload_id
+    return None
+
 
 class IngestionController:
-    """Route a validated request, then stage a redacted receipt and nothing else."""
+    """Admit a request against the reviewed declarations, then stage redacted receipts."""
 
     def __init__(
         self,
         *,
         http_client: SafeHttpClient | object | None = None,
         static_extractor: Callable[[bytes], str] = default_static_extractor,
-        browser_handler: Callable[[IngestionRequest], tuple[str, str | None, str, int]]
-        | None = None,
+        browser_handler: Callable[[IngestionRequest], list[ExtractedPage]] | None = None,
+        workloads: dict[str, dict[str, Any]] | None = None,
+        resolver: Resolved | None = None,
     ) -> None:
         self.http_client = http_client or SafeHttpClient()
         self.static_extractor = static_extractor
         self.browser_handler = browser_handler
+        self.workloads = workloads if workloads is not None else declarations.authorized_workloads()
+        self.resolver = resolver
+
+    def _validate_target(self, url: str):
+        policy = TargetPolicy()
+        if self.resolver is not None:
+            return validate_target(url, policy=policy, resolver=self.resolver)
+        return validate_target(url, policy=policy)
 
     @staticmethod
-    def _request_id(request: IngestionRequest) -> str:
-        return hashlib.sha256(
-            "\0".join((request.url, request.purpose, request.mode, str(request.max_pages))).encode(
-                "utf-8"
-            )
-        ).hexdigest()[:24]
+    def _request_id() -> str:
+        return secrets.token_hex(12)
 
     @staticmethod
     def _has_duplicate(stage_root: Path, digest: str) -> bool:
@@ -56,100 +100,312 @@ class IngestionController:
                 return True
         return False
 
-    def _stage(
+    def _record_refusal(
+        self,
+        stage_root: Path | None,
+        request: IngestionRequest,
+        stage: str,
+        reason: str,
+        *,
+        workload_id: str | None = None,
+        public_target: bool = False,
+        page_url: str | None = None,
+        public_page: bool = False,
+    ) -> None:
+        if stage_root is None:
+            return
+        reason = _safe_reason(reason)
+        options: dict[str, Any] = {}
+        if public_target:
+            options["requested_url"] = request.url
+        if page_url is not None:
+            options["page_url_sha256"] = hashlib.sha256(page_url.encode("utf-8")).hexdigest()
+            if public_page:
+                options["page_url"] = page_url
+        StageStore(stage_root).record_refusal(
+            stage=stage,
+            reason=reason,
+            requested_url_sha256=hashlib.sha256(request.url.encode("utf-8")).hexdigest(),
+            purpose=request.purpose,
+            mode=request.mode,
+            workload_id=workload_id,
+            **options,
+        )
+
+    def _refuse(
+        self,
+        stage_root: Path | None,
+        request: IngestionRequest,
+        stage: str,
+        reason: str,
+        *,
+        workload_id: str | None = None,
+        public_target: bool = False,
+        page_url: str | None = None,
+        public_page: bool = False,
+    ) -> None:
+        self._record_refusal(
+            stage_root,
+            request,
+            stage,
+            reason,
+            workload_id=workload_id,
+            public_target=public_target,
+            page_url=page_url,
+            public_page=public_page,
+        )
+        raise IngestionError(reason)
+
+    def _stage_page(
         self,
         *,
         request: IngestionRequest,
+        request_id: str,
         stage_root: Path,
         route: str,
         content: str,
         title: str | None,
-        fetch: HttpFetch,
-        robots_decision: str,
-        discovered_count: int,
+        requested_url: str,
+        final_url: str,
+        redirect_chain: tuple[str, ...],
+        robots: RobotsDecision,
         content_type: str,
-    ) -> IngestionOutcome:
+        workload_id: str,
+        discovered_count: int,
+        page_index: int,
+        parser_version: str,
+    ) -> Path:
         digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
         duplicate = self._has_duplicate(stage_root, digest)
-        record = {
+        record: dict[str, Any] = {
             "candidate": route,
-            "request_id": self._request_id(request),
+            "request_id": request_id,
+            "workload_id": workload_id,
             "purpose": request.purpose.strip(),
             "route": route,
-            "requested_url": fetch.requested_url,
-            "final_url": fetch.final_url,
-            "source_url": fetch.final_url,
+            "requested_url": requested_url,
+            "final_url": final_url,
+            "source_url": final_url,
             "content_sha256": digest,
             "status": "duplicate" if duplicate else "success",
             "content_type": content_type,
             "fetched_at": utc_now(),
-            "parser_version": f"{route}@m2",
-            "robots_decision": robots_decision,
+            "parser_version": parser_version,
+            "robots_decision": "allowed" if robots.allowed else "disallowed",
+            "robots_reason": robots.reason,
+            "robots_sha256": robots.source_digest or hashlib.sha256(b"").hexdigest(),
+            "crawl_delay_seconds": float(robots.crawl_delay_seconds or 0.0),
             "policy_decision": "admitted",
-            "redirect_chain": list(fetch.redirect_chain),
+            "policy_reason": f"authorized_workload:{workload_id}",
+            "policy_version": declarations.policy_version(),
+            "redirect_chain": list(redirect_chain),
             "dedupe_decision": "duplicate" if duplicate else "unique",
             "budget": {"max_pages": request.max_pages, "timeout_seconds": request.timeout_seconds},
+            "page_index": page_index,
+            "pages_discovered": discovered_count,
             "quality": {
                 "characters": len(content),
                 "title_present": bool(title),
                 "discovered_count": discovered_count,
             },
         }
-        return IngestionOutcome(
-            record["request_id"], route, StageStore(stage_root).stage(record), content
-        )
+        return StageStore(stage_root).stage(record)
 
-    def ingest(self, request: IngestionRequest, *, stage_root: Path) -> IngestionOutcome:
-        target, _ = self.preflight(request)
-        if request.mode == "static":
-            return self._stage(
-                request=request,
-                stage_root=stage_root,
-                route="trafilatura",
-                content=self.static_extractor(target.body),
-                title=None,
-                fetch=target,
-                robots_decision="allowed",
-                discovered_count=1,
-                content_type=target.headers["Content-Type"],
+    def preflight(self, request: IngestionRequest, *, stage_root: Path | None = None) -> Admitted:
+        decision = self._validate_target(request.url)
+        if not decision.allowed:
+            self._refuse(stage_root, request, "target", decision.reason)
+        workload_id = match_workload(request, self.workloads)
+        if workload_id is None:
+            self._refuse(
+                stage_root, request, "allowlist", "workload_not_authorized", public_target=True
             )
-        if self.browser_handler is None:
-            raise IngestionError("browser_route_requires_controlled_firecrawl_handler")
-        content, title, final_url, discovered_count = self.browser_handler(request)
-        if not 1 <= discovered_count <= request.max_pages:
-            raise IngestionError("discovered_count_exceeds_page_budget")
-        result_target = validate_target(final_url, policy=TargetPolicy())
-        if not result_target.allowed:
-            raise IngestionError(f"firecrawl_result_target:{result_target.reason}")
-        fetch = HttpFetch(
-            target.requested_url,
-            result_target.canonical_url,
-            200,
-            target.headers,
-            b"",
-            target.redirect_chain,
-        )
-        return self._stage(
-            request=request,
-            stage_root=stage_root,
-            route="firecrawl",
-            content=content,
-            title=title,
-            fetch=fetch,
-            robots_decision="allowed",
-            discovered_count=discovered_count,
-            content_type=target.headers["Content-Type"],
-        )
-
-    def preflight(self, request: IngestionRequest) -> tuple[HttpFetch, object]:
-        target = self.http_client.fetch(
-            request.url, timeout_seconds=request.timeout_seconds, max_bytes=MAX_RESPONSE_BYTES
-        )
-        robots = self.http_client.fetch_robots(
-            target.final_url, timeout_seconds=min(15.0, request.timeout_seconds)
-        )
+        assert workload_id is not None
+        try:
+            robots = self.http_client.fetch_robots(
+                request.url, timeout_seconds=min(15.0, request.timeout_seconds)
+            )
+        except IngestionError as exc:
+            self._refuse(
+                stage_root, request, "robots", str(exc), workload_id=workload_id, public_target=True
+            )
         if not robots.allowed:
-            raise IngestionError(robots.reason)
+            self._refuse(
+                stage_root,
+                request,
+                "robots",
+                robots.reason,
+                workload_id=workload_id,
+                public_target=True,
+            )
+        try:
+            target = self.http_client.fetch(
+                request.url, timeout_seconds=request.timeout_seconds, max_bytes=MAX_RESPONSE_BYTES
+            )
+        except IngestionError as exc:
+            self._refuse(
+                stage_root,
+                request,
+                "transport",
+                str(exc),
+                workload_id=workload_id,
+                public_target=True,
+            )
         if not is_allowed_content_type(target.headers.get("Content-Type")):
-            raise IngestionError("content_type_not_allowed")
-        return target, robots
+            self._refuse(
+                stage_root,
+                request,
+                "content_type",
+                "content_type_not_allowed",
+                workload_id=workload_id,
+                public_target=True,
+            )
+        return target, robots, workload_id
+
+    def ingest(
+        self,
+        request: IngestionRequest,
+        *,
+        stage_root: Path,
+        admitted: Admitted | None = None,
+    ) -> IngestionOutcome:
+        target, robots, workload_id = (
+            admitted if admitted is not None else self.preflight(request, stage_root=stage_root)
+        )
+        routes = declarations.mode_routes()
+        route = routes.get(request.mode)
+        if route is None:
+            raise IngestionError(f"mode_not_routed:{request.mode}")
+        request_id = self._request_id()
+        if route == routes.get("static"):
+            try:
+                content = self.static_extractor(target.body)
+            except IngestionError as exc:
+                self._refuse(
+                    stage_root,
+                    request,
+                    "extraction",
+                    str(exc),
+                    workload_id=workload_id,
+                    public_target=True,
+                )
+            receipt = self._stage_page(
+                request=request,
+                request_id=request_id,
+                stage_root=stage_root,
+                route=route,
+                content=content,
+                title=None,
+                requested_url=target.requested_url,
+                final_url=target.final_url,
+                redirect_chain=target.redirect_chain,
+                robots=robots,
+                content_type=target.headers["Content-Type"],
+                workload_id=workload_id,
+                discovered_count=1,
+                page_index=0,
+                parser_version=_trafilatura_version(),
+            )
+            return IngestionOutcome(request_id, route, (receipt,), content)
+        if self.browser_handler is None:
+            self._refuse(
+                stage_root,
+                request,
+                "handler",
+                "browser_route_requires_controlled_firecrawl_handler",
+                workload_id=workload_id,
+                public_target=True,
+            )
+        assert self.browser_handler is not None
+        pages = self.browser_handler(request)
+        if not isinstance(pages, list) or not 1 <= len(pages) <= request.max_pages:
+            self._refuse(
+                stage_root,
+                request,
+                "budget",
+                "discovered_count_exceeds_page_budget",
+                workload_id=workload_id,
+                public_target=True,
+            )
+        receipts: list[Path] = []
+        contents: list[str] = []
+        for index, page in enumerate(pages):
+            decision = self._validate_target(page.final_url)
+            if not decision.allowed:
+                self._record_refusal(
+                    stage_root,
+                    request,
+                    "page_target",
+                    f"firecrawl_result_target:{decision.reason}",
+                    workload_id=workload_id,
+                    public_target=True,
+                    page_url=page.final_url,
+                )
+                continue
+            try:
+                page_robots = self.http_client.fetch_robots(
+                    decision.canonical_url, timeout_seconds=min(15.0, request.timeout_seconds)
+                )
+            except IngestionError as exc:
+                self._record_refusal(
+                    stage_root,
+                    request,
+                    "page_robots",
+                    str(exc),
+                    workload_id=workload_id,
+                    public_target=True,
+                    page_url=page.final_url,
+                    public_page=True,
+                )
+                continue
+            if not page_robots.allowed:
+                self._record_refusal(
+                    stage_root,
+                    request,
+                    "page_robots",
+                    page_robots.reason,
+                    workload_id=workload_id,
+                    public_target=True,
+                    page_url=page.final_url,
+                    public_page=True,
+                )
+                continue
+            receipts.append(
+                self._stage_page(
+                    request=request,
+                    request_id=request_id,
+                    stage_root=stage_root,
+                    route=route,
+                    content=page.content,
+                    title=page.title,
+                    requested_url=request.url,
+                    final_url=decision.canonical_url,
+                    redirect_chain=target.redirect_chain,
+                    robots=page_robots,
+                    content_type="text/markdown",
+                    workload_id=workload_id,
+                    discovered_count=len(pages),
+                    page_index=index,
+                    parser_version=f"{route}@v1",
+                )
+            )
+            contents.append(page.content)
+        if not receipts:
+            self._refuse(
+                stage_root,
+                request,
+                "page",
+                "no_page_admitted",
+                workload_id=workload_id,
+                public_target=True,
+            )
+        return IngestionOutcome(request_id, route, tuple(receipts), "\n".join(contents))
+
+
+def _trafilatura_version() -> str:
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return f"trafilatura@{version('trafilatura')}"
+    except PackageNotFoundError:
+        return "trafilatura@unknown"

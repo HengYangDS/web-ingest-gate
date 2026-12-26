@@ -14,10 +14,10 @@
     "required_before_recursive_crawl": true,
     "respect_disallow": true,
     "respect_crawl_delay": true,
-    "user_agent": "ControlledWebIngestion/1.0"
+    "user_agent": "WebIngestGate/1.0"
   },
   "content": {
-    "allowed_media_types": ["text/html", "text/plain", "application/pdf"],
+    "allowed_media_types": ["text/html", "text/plain", "text/markdown"],
     "persist_raw_body": false,
     "provenance_required": [
       "source_url",

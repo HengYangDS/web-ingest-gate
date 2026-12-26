@@ -4,6 +4,10 @@
   "type": "object",
   "required": [
     "candidate",
+    "request_id",
+    "workload_id",
+    "purpose",
+    "route",
     "requested_url",
     "final_url",
     "source_url",
@@ -13,7 +17,20 @@
     "fetched_at",
     "parser_version",
     "robots_decision",
+    "robots_reason",
+    "robots_sha256",
+    "crawl_delay_seconds",
     "policy_decision",
+    "policy_reason",
+    "policy_version",
+    "redirect_chain",
+    "dedupe_decision",
+    "budget",
+    "page_index",
+    "pages_discovered",
+    "quality",
+    "issuer_key_id",
+    "signature",
     "promotion_state",
     "staged_at"
   ],
@@ -24,6 +41,9 @@
     "request_id": {
       "type": "string",
       "pattern": "[0-9a-f]{24}"
+    },
+    "workload_id": {
+      "type": "string"
     },
     "purpose": {
       "type": "string",
@@ -61,8 +81,26 @@
     "robots_decision": {
       "type": "string"
     },
+    "robots_reason": {
+      "type": "string"
+    },
+    "robots_sha256": {
+      "type": "string",
+      "pattern": "[0-9a-f]{64}"
+    },
+    "crawl_delay_seconds": {
+      "type": "number",
+      "minimum": 0
+    },
     "policy_decision": {
       "type": "string"
+    },
+    "policy_reason": {
+      "type": "string"
+    },
+    "policy_version": {
+      "type": "string",
+      "pattern": "[0-9a-f]{64}"
     },
     "redirect_chain": {
       "type": "array",
@@ -77,8 +115,24 @@
     "budget": {
       "type": "object"
     },
+    "page_index": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "pages_discovered": {
+      "type": "integer",
+      "minimum": 1
+    },
     "quality": {
       "type": "object"
+    },
+    "issuer_key_id": {
+      "type": "string",
+      "pattern": "[0-9a-f]{64}"
+    },
+    "signature": {
+      "type": "string",
+      "pattern": "[0-9a-f]{128}"
     },
     "promotion_state": {
       "type": "string",
@@ -88,6 +142,7 @@
       "type": "string"
     }
   },
+  "additionalProperties": false,
   "x-forbidden-recursive-keys": [
     "body",
     "content",

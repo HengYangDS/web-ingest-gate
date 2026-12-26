@@ -411,42 +411,6 @@ wheels = [
 ]
 
 [[package]]
-name = "web-ingest-gate"
-source = { editable = "." }
-dependencies = [
-    { name = "certifi" },
-    { name = "crawl4ai" },
-    { name = "crawlee", extra = ["playwright"] },
-    { name = "scrapy" },
-    { name = "trafilatura" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "cryptography" },
-    { name = "pytest" },
-    { name = "pytest-cov" },
-    { name = "pytest-reportlog" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "certifi", specifier = ">=2026.10.23" },
-    { name = "crawl4ai", specifier = ">=0.9.1" },
-    { name = "crawlee", extras = ["playwright"], specifier = ">=1.8.1" },
-    { name = "scrapy", specifier = ">=2.17.0" },
-    { name = "trafilatura", specifier = ">=2.1.0" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "cryptography", specifier = ">=50.0.2" },
-    { name = "pytest", specifier = ">=9.1.1" },
-    { name = "pytest-cov", specifier = ">=7.1.0" },
-    { name = "pytest-reportlog", specifier = ">=1.0.0" },
-]
-
-[[package]]
 name = "courlan"
 version = "1.5.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2302,6 +2266,46 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/c1/4a/76a2b98d6d93eb1d7e69b382faf3290f571547d9eb13f612d5ddab740f60/w3lib-2.6.0.tar.gz", hash = "sha256:821f78cfdeb9e675c736ffe0b874bd1e50e9e02997e675ce046b373c009f27be", size = 746064, upload-time = "2026-11-05T15:37:14.228Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/aa/51/c3a48500fd4f211126b09d07850df33874455c432b7e8e5e0cfef8fcf7ba/w3lib-2.6.0-py3-none-any.whl", hash = "sha256:e62ce6b7f845b5e8588223d44e64990673a0fefd6815d6b3f2e6d39bf9ef308c", size = 40096, upload-time = "2026-11-05T15:37:12.524Z" },
+]
+
+[[package]]
+name = "web-ingest-gate"
+source = { editable = "." }
+dependencies = [
+    { name = "certifi" },
+    { name = "cryptography" },
+    { name = "trafilatura" },
+]
+
+[package.dev-dependencies]
+benchmark = [
+    { name = "crawl4ai" },
+    { name = "crawlee", extra = ["playwright"] },
+    { name = "scrapy" },
+]
+dev = [
+    { name = "pytest" },
+    { name = "pytest-cov" },
+    { name = "pytest-reportlog" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "certifi", specifier = ">=2026.10.23" },
+    { name = "cryptography", specifier = ">=50.0.2" },
+    { name = "trafilatura", specifier = ">=2.1.0" },
+]
+
+[package.metadata.requires-dev]
+benchmark = [
+    { name = "crawl4ai", specifier = ">=0.9.1" },
+    { name = "crawlee", extras = ["playwright"], specifier = ">=1.8.1" },
+    { name = "scrapy", specifier = ">=2.17.0" },
+]
+dev = [
+    { name = "pytest", specifier = ">=9.1.1" },
+    { name = "pytest-cov", specifier = ">=7.1.0" },
+    { name = "pytest-reportlog", specifier = ">=1.0.0" },
 ]
 
 [[package]]

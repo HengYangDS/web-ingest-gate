@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Body-redacted admission refusal receipt",
+  "type": "object",
+  "required": [
+    "refusal_id",
+    "requested_url_sha256",
+    "purpose",
+    "mode",
+    "stage",
+    "reason",
+    "decided_at",
+    "policy_version",
+    "issuer_key_id",
+    "signature"
+  ],
+  "properties": {
+    "refusal_id": {
+      "type": "string",
+      "pattern": "[0-9a-f]{24}"
+    },
+    "requested_url": {
+      "type": "string"
+    },
+    "requested_url_sha256": {
+      "type": "string",
+      "pattern": "[0-9a-f]{64}"
+    },
+    "purpose": {
+      "type": "string",
+      "pattern": ".+"
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["static", "browser", "crawl"]
+    },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "target",
+        "allowlist",
+        "robots",
+        "transport",
+        "content_type",
+        "extraction",
+        "budget",
+        "handler",
+        "page",
+        "page_target",
+        "page_robots"
+      ]
+    },
+    "reason": {
+      "type": "string"
+    },
+    "decided_at": {
+      "type": "string"
+    },
+    "policy_version": {
+      "type": "string",
+      "pattern": "[0-9a-f]{64}"
+    },
+    "workload_id": {
+      "type": "string"
+    },
+    "page_url": {
+      "type": "string"
+    },
+    "page_url_sha256": {
+      "type": "string",
+      "pattern": "[0-9a-f]{64}"
+    },
+    "issuer_key_id": {
+      "type": "string",
+      "pattern": "[0-9a-f]{64}"
+    },
+    "signature": {
+      "type": "string",
+      "pattern": "[0-9a-f]{128}"
+    }
+  },
+  "additionalProperties": false,
+  "x-forbidden-recursive-keys": [
+    "body",
+    "content",
+    "html",
+    "markdown",
+    "raw_response",
+    "credentials",
+    "authorization",
+    "cookie",
+    "private_target"
+  ]
+}

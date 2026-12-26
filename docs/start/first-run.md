@@ -21,7 +21,7 @@ intent -> policy -> route -> acquisition -> redacted receipt -> explicit promoti
 
 ```bash
 uv run --locked web-ingest --help
-uv run --locked python tools/ci/run_tests.py
+uv run --locked --group benchmark python tools/ci/run_tests.py
 uv run --locked python tools/ci/validate_schemas.py
 ```
 

@@ -11,7 +11,9 @@ relations:
 
 An admission packet is required before any new target, purpose, data class,
 route, runtime topology, or delivery sink is used. The existing allowlist and
-runtime receipt are not blanket authority.
+runtime receipt are not blanket authority. `ingest` reads the allowlist on every request: a request
+that does not repeat an authorized entry is refused with `workload_not_authorized` and leaves a
+refusal receipt.
 
 ## Required packet
 

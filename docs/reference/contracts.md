@@ -7,20 +7,46 @@ relations: {}
 
 # Contracts
 
-The request contract requires URL, non-empty purpose, mode, page budget,
-timeout and a caller-owned staging root. Every redirect hop, robots outcome,
-MIME type, route budget and Firecrawl-reported final URL are admitted before a
-receipt is persisted.
+The request contract requires URL, non-empty purpose, mode, page budget, timeout and a caller-owned
+staging root. A request is admitted only when it repeats an entry of
+`system/policies/authorized-workloads.json` on canonical URL, purpose, mode and page budget, with a
+timeout within the entry's bound; the receipt records the `workload_id`. The reviewed declarations
+under `system/policies/` and `system/projections/` are read at runtime: `ingestion-policy.json` owns
+allowed schemes, allowed media types and the user agent, and `routing.json` owns modes, routes and
+per-mode page limits. Every receipt records `policy_version`, the SHA-256 digest of the three
+declarations.
 
-Public fetches verify TLS against the `certifi` root store that `uv.lock` pins.
-A host's system bundle and `SSL_CERT_FILE` decide nothing, so a chain gets the
-same answer on every host, and a lock refresh moves the roots.
+Admission runs in order: target validation; allowlist match; robots.txt fetch and evaluation for
+the requested URL; the page request with every redirect hop validated; media type. Robots is
+decided before the page is fetched, and the receipt records the decision, its reason, the SHA-256
+of the robots.txt bytes and the crawl delay. Browser and crawl requests are admitted page by page:
+each page returned by the adapter is validated for target and robots on its own URL, an admitted
+page is staged as its own receipt with `page_index` and `pages_discovered`, and a denied page
+writes a refusal receipt. Extracted page content is recorded as `text/markdown`; `application/pdf`
+is not an allowed media type and no PDF parser is present.
 
-Tracked schemas under `system/schemas/` govern policy, authorized workloads,
-routing, staged receipt, promoted receipt, bridge manifest and evidence. Stage
-and bridge writers validate before writing. A duplicate can be staged for audit
-but cannot be promoted; promotion and bridge preparation require confirmation.
+Public fetches verify TLS against the `certifi` root store that `uv.lock` pins. A host's system
+bundle and `SSL_CERT_FILE` decide nothing, so a chain gets the same answer on every host, and a lock
+refresh moves the roots.
 
-No receipt, bridge manifest or evidence record may contain body, HTML,
-Markdown, raw response, credentials, cookies, authorization values or a private
-target.
+Every admission refusal (target, allowlist, robots, transport, content type, extraction, page
+budget, handler, page, page target, page robots) writes a signed, body-redacted refusal receipt
+under `<stage-root>/refusals/` before the request is refused. A refusal receipt always carries the
+SHA-256 of the requested URL and of the page URL; it carries the URL itself only when that target
+passed public-target validation, so credentials and private targets never appear in it. Refusal
+receipts are never promoted.
+
+Tracked schemas under `system/schemas/` govern policy, authorized workloads, routing, staged
+receipt, promoted receipt, refusal receipt, bridge manifest and evidence. Stage and bridge writers
+validate before writing. Each stage root owns an Ed25519 issuer key at
+`<stage-root>/issuer/ed25519.key` (mode 0600) with its public key at `ed25519.pub.pem`. Staged and
+promoted receipts carry `issuer_key_id` and `signature` over the canonical JSON of the record
+without the signature; `web-ingest verify-receipt` verifies a receipt offline against a public key
+file. Promotion verifies the signature, admission fields and `policy_version` before promoting and
+re-signs the promoted record. A duplicate can be staged for audit but cannot be promoted; promotion
+and bridge preparation require confirmation. Receipts make no legal or regulatory claim; losing the
+issuer key prevents verifying older receipts from that stage root.
+
+No receipt, refusal receipt, bridge manifest or evidence record may contain body, HTML, Markdown,
+raw response, credentials, cookies, authorization values or a private target. Top-level receipt
+fields are closed by `additionalProperties: false`, and forbidden keys are refused recursively.

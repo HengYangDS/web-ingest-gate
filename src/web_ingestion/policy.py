@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import posixpath
 import socket
 import urllib.robotparser
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-INGESTION_AGENT = "ControlledWebIngestion/1.0"
+from . import declarations
+
 TRACKING_PARAMETERS = frozenset({"fbclid", "gclid", "mc_cid", "mc_eid"})
-ALLOWED_CONTENT_TYPES = frozenset({"text/html", "text/plain", "application/pdf"})
 FORBIDDEN_PERSISTENCE_FIELDS = frozenset({"body", "content", "html", "markdown", "raw_response"})
 STAGE_REQUIRED_FIELDS = frozenset(
     {
@@ -42,9 +43,17 @@ STAGE_OPERATIONAL_FIELDS = frozenset(
 )
 
 
+def ingestion_agent() -> str:
+    return declarations.user_agent()
+
+
+def allowed_content_types() -> frozenset[str]:
+    return declarations.allowed_media_types()
+
+
 @dataclass(frozen=True)
 class TargetPolicy:
-    allowed_schemes: frozenset[str] = frozenset({"http", "https"})
+    allowed_schemes: frozenset[str] = field(default_factory=declarations.allowed_schemes)
 
 
 @dataclass(frozen=True)
@@ -59,6 +68,7 @@ class RobotsDecision:
     allowed: bool
     reason: str
     crawl_delay_seconds: float | None
+    source_digest: str = ""
 
 
 class PromotionError(ValueError):
@@ -158,21 +168,28 @@ def validate_redirect_chain(
 
 
 def evaluate_robots(
-    robots_text: str, url: str, *, user_agent: str = INGESTION_AGENT
+    robots_text: str,
+    url: str,
+    *,
+    user_agent: str | None = None,
+    source_digest: str | None = None,
 ) -> RobotsDecision:
+    agent = user_agent or ingestion_agent()
     parser = urllib.robotparser.RobotFileParser()
     parser.parse(robots_text.splitlines())
-    allowed = parser.can_fetch(user_agent, url)
-    delay = parser.crawl_delay(user_agent)
+    allowed = parser.can_fetch(agent, url)
+    delay = parser.crawl_delay(agent)
+    digest = source_digest or hashlib.sha256(robots_text.encode("utf-8")).hexdigest()
     return RobotsDecision(
         allowed,
         "robots_allowed" if allowed else "robots_disallow",
         float(delay) if delay is not None else None,
+        digest,
     )
 
 
 def is_allowed_content_type(content_type: str | None) -> bool:
     return (
         bool(content_type)
-        and content_type.split(";", 1)[0].strip().lower() in ALLOWED_CONTENT_TYPES
+        and content_type.split(";", 1)[0].strip().lower() in allowed_content_types()
     )

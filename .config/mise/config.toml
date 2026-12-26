@@ -15,11 +15,11 @@ uv = "0.14.0"
 
 [tasks.bootstrap]
 description = "Install the locked tools and synchronize the locked Python environment"
-run = ["mise install --locked", "uv sync --locked"]
+run = ["mise install --locked", "uv sync --locked --group benchmark"]
 [tasks.check]
 description = "Run every repository check without changing files"
 run = [
-  "uv run --locked python tools/ci/run_tests.py",
+  "uv run --locked --group benchmark python tools/ci/run_tests.py",
   "uv run --locked python tools/ci/validate_schemas.py",
   "uv run --locked python tools/ci/check_documentation.py",
   "uv run --locked python tools/ci/check_source_topology.py",

@@ -68,7 +68,8 @@ class CiRuntimeBootstrapTests(unittest.TestCase):
             {
                 gate_id: gate["command"]
                 for gate_id, gate in gates.items()
-                if gate.get("command", [])[:5] == ["uv", "run", "--locked", "--offline", "python"]
+                if gate.get("command", [])[:3] == ["uv", "run", "--locked"]
+                and gate.get("command", [])[-1].startswith("tools/ci/")
             },
             {
                 "web-ingest-gate-tests": [
@@ -76,6 +77,8 @@ class CiRuntimeBootstrapTests(unittest.TestCase):
                     "run",
                     "--locked",
                     "--offline",
+                    "--group",
+                    "benchmark",
                     "python",
                     "tools/ci/run_tests.py",
                 ],

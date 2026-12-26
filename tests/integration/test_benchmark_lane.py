@@ -174,7 +174,7 @@ class FirecrawlAdapterTests(unittest.TestCase):
         from contextlib import contextmanager
 
         from tools.benchmark.run_framework_comparison import run_firecrawl
-        from web_ingestion.adapters.firecrawl import FirecrawlResult
+        from web_ingestion.contracts import ExtractedPage
 
         endpoints = []
 
@@ -187,7 +187,7 @@ class FirecrawlAdapterTests(unittest.TestCase):
                 endpoints.append(endpoint)
 
             def scrape(self, url: str):
-                return FirecrawlResult("# fixture", "Fixture", url, 1)
+                return [ExtractedPage("# fixture", "Fixture", url)]
 
         with (
             patch("web_ingestion.runtime.firecrawl_runtime", runtime),
@@ -203,7 +203,7 @@ class FirecrawlAdapterTests(unittest.TestCase):
 
     def test_maps_crawl_case_to_the_client_page_budget(self):
         from tools.benchmark.run_framework_comparison import run_firecrawl
-        from web_ingestion.adapters.firecrawl import FirecrawlResult
+        from web_ingestion.contracts import ExtractedPage
 
         class StubClient:
             def __init__(self, endpoint: str):
@@ -212,7 +212,7 @@ class FirecrawlAdapterTests(unittest.TestCase):
             def crawl(self, url: str, *, max_pages: int):
                 self.url = url
                 self.max_pages = max_pages
-                return FirecrawlResult("# fixture", "Fixture", url, max_pages)
+                return [ExtractedPage("# fixture", "Fixture", url) for _ in range(max_pages)]
 
         # Pin DNS only at the policy resolver boundary so this fixture is
         # deterministic; production keeps its fail-closed public-IP check.

@@ -50,7 +50,7 @@ static-analysis = "web-ingest-gate-code-analysis"
 [[proof.gates]]
 id = "web-ingest-gate-tests"
 kind = "test"
-command = ["uv", "run", "--locked", "--offline", "python", "tools/ci/run_tests.py"]
+command = ["uv", "run", "--locked", "--offline", "--group", "benchmark", "python", "tools/ci/run_tests.py"]
 dimensions = ["test", "unit", "contract", "integration"]
 execution_mode = "subprocess"
 evidence_class = "proof"

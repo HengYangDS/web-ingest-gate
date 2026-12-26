@@ -5,9 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-MODES = frozenset({"static", "browser", "crawl"})
-MAX_PAGES = 10
-MODE_PAGE_LIMITS = {"static": 1, "browser": 1, "crawl": MAX_PAGES}
+from . import declarations
+
+MODE_PAGE_LIMITS = declarations.mode_page_limits()
+MODES = frozenset(MODE_PAGE_LIMITS)
+MAX_PAGES = max(MODE_PAGE_LIMITS.values())
 MAX_TIMEOUT_SECONDS = 120.0
 MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 
@@ -57,8 +59,21 @@ class HttpFetch:
 
 
 @dataclass(frozen=True)
+class ExtractedPage:
+    """One page returned by an extraction adapter, before admission."""
+
+    content: str
+    title: str | None
+    final_url: str
+
+
+@dataclass(frozen=True)
 class IngestionOutcome:
     request_id: str
     route: str
-    stage_receipt: Path
+    stage_receipts: tuple[Path, ...]
     content: str
+
+    @property
+    def stage_receipt(self) -> Path:
+        return self.stage_receipts[0]

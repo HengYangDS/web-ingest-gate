@@ -7,6 +7,7 @@ class SchemaContractTests(unittest.TestCase):
         return {
             "candidate": "trafilatura",
             "request_id": "a" * 24,
+            "workload_id": "static-example-domain",
             "purpose": "test schema validation",
             "route": "trafilatura",
             "requested_url": "https://example.com/",
@@ -18,11 +19,20 @@ class SchemaContractTests(unittest.TestCase):
             "fetched_at": "2026-07-14T00:00:00+00:00",
             "parser_version": "trafilatura@m2",
             "robots_decision": "allowed",
+            "robots_reason": "robots_allowed",
+            "robots_sha256": "b" * 64,
+            "crawl_delay_seconds": 0.0,
             "policy_decision": "admitted",
+            "policy_reason": "authorized_workload:static-example-domain",
+            "policy_version": "c" * 64,
             "redirect_chain": ["https://example.com/"],
             "dedupe_decision": "unique",
             "budget": {"max_pages": 1, "timeout_seconds": 30},
+            "page_index": 0,
+            "pages_discovered": 1,
             "quality": {"characters": 12, "title_present": False, "discovered_count": 1},
+            "issuer_key_id": "d" * 64,
+            "signature": "e" * 128,
             "promotion_state": "staged",
             "staged_at": "2026-07-14T00:00:00+00:00",
         }
@@ -31,6 +41,14 @@ class SchemaContractTests(unittest.TestCase):
         from web_ingestion.schema import validate_named
 
         self.assertEqual(validate_named(self.stage_receipt(), "stage-receipt"), [])
+
+    def test_stage_schema_rejects_unknown_top_level_fields(self):
+        from web_ingestion.schema import validate_named
+
+        invalid = copy.deepcopy(self.stage_receipt())
+        invalid["unexpected"] = "value"
+        errors = validate_named(invalid, "stage-receipt")
+        self.assertTrue(any("unexpected field" in error for error in errors), errors)
 
     def test_stage_schema_recursively_rejects_body_like_fields(self):
         from web_ingestion.schema import validate_named

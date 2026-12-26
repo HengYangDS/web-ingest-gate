@@ -29,7 +29,7 @@ projection or visible Work Lane does.
 
 ## Verification
 
-- Unit, contract and integration tests: `uv run --locked python tools/ci/run_tests.py`.
+- Unit, contract and integration tests: `uv run --locked --group benchmark python tools/ci/run_tests.py`.
 - Schema/declaration/evidence validation: `uv run --locked python tools/ci/validate_schemas.py`.
 - Runtime validation is explicit: `uv run --locked web-ingest validate-workloads --evidence PATH`.
 

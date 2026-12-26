@@ -72,7 +72,7 @@ class EthosAdopterBoundaryTests(unittest.TestCase):
     def test_runtime_imports_only_the_declared_module_allowlist(self):
         # The runtime is independent of the ETHOS product and of undeclared dependencies: its
         # absolute top-level imports are exactly the standard library and the two runtime
-        # dependencies it imports, certifi and trafilatura.
+        # dependencies it imports, certifi, cryptography and trafilatura.
         root = Path(__file__).resolve().parents[2]
         imported = set()
         for path in (root / "src" / "web_ingestion").rglob("*.py"):
@@ -89,9 +89,11 @@ class EthosAdopterBoundaryTests(unittest.TestCase):
                 "certifi",
                 "collections",
                 "contextlib",
+                "cryptography",
                 "dataclasses",
                 "datetime",
                 "hashlib",
+                "importlib",
                 "ipaddress",
                 "json",
                 "logging",

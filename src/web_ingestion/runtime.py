@@ -15,8 +15,8 @@ from pathlib import Path
 from typing import Any
 
 from .adapters.firecrawl import FirecrawlClient
-from .contracts import IngestionOutcome, IngestionRequest
-from .controller import IngestionController
+from .contracts import ExtractedPage, IngestionOutcome, IngestionRequest
+from .controller import Admitted, IngestionController
 from .supply_chain.provenance import pinned_reference, verify_image_records
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -185,19 +185,18 @@ def firecrawl_runtime(*, startup_timeout_seconds: int = STARTUP_TIMEOUT_SECONDS)
                 raise RuntimeFailure(f"firecrawl_teardown_incomplete: {remaining}")
 
 
-def stage_with_firecrawl(request: IngestionRequest, stage_root: Path) -> IngestionOutcome:
+def stage_with_firecrawl(
+    request: IngestionRequest, stage_root: Path, *, admitted: Admitted | None = None
+) -> IngestionOutcome:
     """Stage one admitted browser or crawl request through a disposable Firecrawl topology."""
     with firecrawl_runtime() as endpoint:
         client = FirecrawlClient(endpoint, timeout_seconds=request.timeout_seconds)
 
-        def browser_handler(admitted: IngestionRequest) -> tuple[str, str | None, str, int]:
-            result = (
-                client.crawl(admitted.url, max_pages=admitted.max_pages)
-                if admitted.mode == "crawl"
-                else client.scrape(admitted.url)
-            )
-            return result.content, result.title, result.final_url, result.discovered_count
+        def browser_handler(admitted: IngestionRequest) -> list[ExtractedPage]:
+            if admitted.mode == "crawl":
+                return client.crawl(admitted.url, max_pages=admitted.max_pages)
+            return client.scrape(admitted.url)
 
         return IngestionController(browser_handler=browser_handler).ingest(
-            request, stage_root=stage_root
+            request, stage_root=stage_root, admitted=admitted
         )

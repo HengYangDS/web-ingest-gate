@@ -4,18 +4,11 @@ from __future__ import annotations
 
 import json
 import time
-from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-
-@dataclass(frozen=True)
-class FirecrawlResult:
-    content: str
-    title: str | None
-    final_url: str
-    discovered_count: int
+from ..contracts import ExtractedPage
 
 
 class FirecrawlClient:
@@ -52,25 +45,25 @@ class FirecrawlClient:
         return data
 
     @staticmethod
-    def _result_from_page(page: dict[str, Any], *, discovered_count: int) -> FirecrawlResult:
+    def _page_from_result(page: dict[str, Any]) -> ExtractedPage:
         metadata = page.get("metadata") if isinstance(page.get("metadata"), dict) else {}
         content = page.get("markdown") or page.get("content") or ""
         title = metadata.get("title") if isinstance(metadata.get("title"), str) else None
         final_url = metadata.get("sourceURL") or metadata.get("url") or page.get("url")
         if not isinstance(final_url, str) or not final_url:
             raise RuntimeError("Firecrawl response omitted source URL")
-        return FirecrawlResult(str(content), title, final_url, discovered_count)
+        return ExtractedPage(str(content), title, final_url)
 
-    def scrape(self, url: str) -> FirecrawlResult:
+    def scrape(self, url: str) -> list[ExtractedPage]:
         response = self._request("POST", "/v1/scrape", {"url": url, "formats": ["markdown"]})
         page = response.get("data")
         if not isinstance(page, dict):
             raise RuntimeError("Firecrawl scrape response omitted page data")
-        return self._result_from_page(page, discovered_count=1)
+        return [self._page_from_result(page)]
 
     def crawl(
         self, url: str, *, max_pages: int, poll_interval_seconds: float = 0.1
-    ) -> FirecrawlResult:
+    ) -> list[ExtractedPage]:
         deadline = time.monotonic() + self.timeout_seconds
         crawl_id: str | None = None
         try:
@@ -110,7 +103,7 @@ class FirecrawlClient:
                     )
                     if not pages:
                         raise RuntimeError("Firecrawl completed crawl without valid pages")
-                    return self._result_from_page(pages[0], discovered_count=len(pages))
+                    return [self._page_from_result(page) for page in pages]
                 if status.get("status") in {"failed", "cancelled"}:
                     raise RuntimeError(f"Firecrawl crawl ended with status {status.get('status')}")
                 time.sleep(min(poll_interval_seconds, max(0.0, deadline - time.monotonic())))

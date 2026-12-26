@@ -12,8 +12,9 @@ from pathlib import Path
 from typing import Any
 
 from .bridge import RagBridge
-from .contracts import IngestionError, IngestionRequest
+from .contracts import ExtractedPage, IngestionError, IngestionRequest
 from .controller import IngestionController
+from .declarations import POLICY_PATH, ROUTING_PATH
 from .runtime import (
     COMPOSE_FILE,
     PROVENANCE_FILE,
@@ -28,11 +29,12 @@ from .staging import StageStore
 
 ALLOWLIST = ROOT / "system" / "policies" / "authorized-workloads.json"
 ALLOWLIST_SCHEMA = "web-ingestion-authorized-workloads-v1"
-EVIDENCE_SCHEMA = "web-ingest-gate-runtime-validation-v2"
+EVIDENCE_SCHEMA = "web-ingest-gate-runtime-validation-v3"
 WORKLOAD_IDS = frozenset({"static-example-domain", "browser-quotes-js", "crawl-quotes"})
 FORBIDDEN = frozenset({"body", "content", "html", "markdown", "raw_response"})
 RECEIPT_FIELDS = (
     "request_id",
+    "workload_id",
     "purpose",
     "route",
     "requested_url",
@@ -42,10 +44,16 @@ RECEIPT_FIELDS = (
     "status",
     "content_type",
     "robots_decision",
+    "robots_reason",
+    "robots_sha256",
+    "crawl_delay_seconds",
     "policy_decision",
+    "policy_reason",
+    "policy_version",
     "redirect_chain",
     "dedupe_decision",
     "budget",
+    "page_index",
     "quality",
     "promotion_state",
 )
@@ -141,7 +149,7 @@ def service_rejects_loopback(endpoint: str) -> dict[str, Any]:
     return {"target": "loopback", "status_code": status, "rejected": status >= 400}
 
 
-def _unexpected_browser_call(_request: IngestionRequest) -> tuple[str, str | None, str, int]:
+def _unexpected_browser_call(_request: IngestionRequest) -> list[ExtractedPage]:
     raise ValidationFailure("a private request reached the Firecrawl handler")
 
 
@@ -201,10 +209,17 @@ def validate_authorized_workloads(evidence: Path) -> Path:
             ("crawl", "crawl-quotes", 10),
         ):
             request = request_for(workloads[workload_id])
-            controller.preflight(request)
-            outcome = stage_with_firecrawl(request, stage)
+            admitted = controller.preflight(request, stage_root=stage)
+            outcome = stage_with_firecrawl(request, stage, admitted=admitted)
+            _require(
+                len(outcome.stage_receipts) == discovered,
+                f"{label} staged {len(outcome.stage_receipts)} receipts, expected {discovered}",
+            )
             receipts[label] = assert_receipt(
-                outcome.stage_receipt, route="firecrawl", status="success", discovered=discovered
+                outcome.stage_receipts[0],
+                route="firecrawl",
+                status="success",
+                discovered=discovered,
             )
         isolation = _recovery(recovery)
         cleanup = project_resources()
@@ -223,7 +238,7 @@ def validate_authorized_workloads(evidence: Path) -> Path:
         "status": "passed",
         "declarations": {
             path.relative_to(ROOT).as_posix(): _sha256(path)
-            for path in (COMPOSE_FILE, PROVENANCE_FILE, ALLOWLIST)
+            for path in (COMPOSE_FILE, PROVENANCE_FILE, ALLOWLIST, POLICY_PATH, ROUTING_PATH)
         },
         "images": images,
         "authorized_workloads": [

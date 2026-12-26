@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import argparse
+import json
 import shlex
 import subprocess
 import sys
 from pathlib import Path
 
+from . import declarations
 from .bridge import BridgeError, RagBridge
 from .contracts import IngestionError, IngestionRequest
 from .controller import IngestionController
+from .integrity import IntegrityError, load_public_key, verify_record
 from .policy import PromotionError
 from .presentation import Problem, Result, emit
 from .runtime import RuntimeFailure, stage_with_firecrawl
@@ -23,6 +26,7 @@ REFUSAL_IMPACT = {
     "promote": "The staging receipt was not promoted.",
     "prepare-rag": "No bridge manifest was written.",
     "validate-workloads": "No validation evidence was recorded.",
+    "verify-receipt": "The receipt was not verified against the supplied issuer key.",
 }
 
 REFUSAL_FIX = {
@@ -38,6 +42,7 @@ REFUSAL_ERRORS = (
     IngestionError,
     PromotionError,
     BridgeError,
+    IntegrityError,
     ValidationFailure,
     RuntimeFailure,
     SchemaValidationError,
@@ -60,7 +65,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ingest.add_argument("--url", required=True)
     ingest.add_argument("--purpose", required=True)
-    ingest.add_argument("--mode", required=True, choices=("static", "browser", "crawl"))
+    ingest.add_argument("--mode", required=True, choices=sorted(declarations.mode_routes()))
     ingest.add_argument("--max-pages", type=int, required=True)
     ingest.add_argument("--timeout-seconds", type=float, required=True)
     ingest.add_argument("--stage-root", required=True, type=Path)
@@ -82,6 +87,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="run the reviewed workload set and write one body-redacted evidence record",
     )
     validate.add_argument("--evidence", required=True, type=Path)
+    verify = subcommands.add_parser(
+        "verify-receipt",
+        parents=[output],
+        help="verify one receipt's issuer signature offline against a public key file",
+    )
+    verify.add_argument("--receipt", required=True, type=Path)
+    verify.add_argument("--public-key", required=True, type=Path)
     return parser
 
 
@@ -116,13 +128,24 @@ def _execute(args: argparse.Namespace) -> Result:
         if request.mode == "static":
             outcome = IngestionController().ingest(request, stage_root=args.stage_root)
         else:
-            # Admission runs before the disposable topology is allocated.
-            IngestionController().preflight(request)
-            outcome = stage_with_firecrawl(request, args.stage_root)
+            # Admission runs once, before the disposable topology is allocated.
+            admitted = IngestionController().preflight(request, stage_root=args.stage_root)
+            outcome = stage_with_firecrawl(request, args.stage_root, admitted=admitted)
+        receipts = tuple(str(path) for path in outcome.stage_receipts)
+        fields: tuple[tuple[str, object], ...] = (
+            ("stage_receipt", receipts[0]),
+            ("route", outcome.route),
+        )
+        if len(receipts) > 1:
+            fields = (
+                ("stage_receipt", receipts[0]),
+                ("stage_receipts", list(receipts)),
+                ("route", outcome.route),
+            )
         return Result(
             command="ingest",
             ok=True,
-            fields=(("stage_receipt", str(outcome.stage_receipt)), ("route", outcome.route)),
+            fields=fields,
             next_command=shlex.join(
                 [
                     "web-ingest",
@@ -130,7 +153,7 @@ def _execute(args: argparse.Namespace) -> Result:
                     "--stage-root",
                     str(args.stage_root),
                     "--receipt",
-                    str(outcome.stage_receipt),
+                    receipts[0],
                     "--confirm",
                 ]
             ),
@@ -158,6 +181,20 @@ def _execute(args: argparse.Namespace) -> Result:
             command="validate-workloads",
             ok=True,
             fields=(("evidence", str(validate_authorized_workloads(args.evidence))),),
+        )
+    if args.command == "verify-receipt":
+        document = json.loads(args.receipt.read_text(encoding="utf-8"))
+        if not isinstance(document, dict):
+            raise IntegrityError("receipt_not_an_object")
+        verify_record(document, load_public_key(args.public_key))
+        return Result(
+            command="verify-receipt",
+            ok=True,
+            fields=(
+                ("receipt", str(args.receipt)),
+                ("verified", "true"),
+                ("promotion_state", str(document.get("promotion_state"))),
+            ),
         )
     raise AssertionError(f"unknown command {args.command}")
 

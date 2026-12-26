@@ -15,13 +15,18 @@ web-ingest ingest --url URL --purpose TEXT --mode static|browser|crawl \
 web-ingest promote --stage-root ABSOLUTE_PATH --receipt RECEIPT --confirm [--json]
 web-ingest prepare-rag --bridge-root ABSOLUTE_PATH --receipt RECEIPT --confirm [--json]
 web-ingest validate-workloads --evidence ABSOLUTE_PATH [--json]
+web-ingest verify-receipt --receipt RECEIPT --public-key PUBLIC_KEY_PEM [--json]
 ```
 
 Static mode uses the in-memory Trafilatura adapter. Browser and crawl modes preflight before any
 container starts, then run one disposable, loopback-only Firecrawl topology under native Compose
 and remove it after the request. `prepare-rag` writes a `sink: null` bridge manifest; it never
 delivers content to a RAG sink. `validate-workloads` runs the reviewed workload set described in
-[Runtime Validation](runtime-validation.md).
+[Runtime Validation](runtime-validation.md). `verify-receipt` checks one staged, promoted or
+refusal receipt against the issuer public key at `<stage-root>/issuer/ed25519.pub.pem` and needs no
+network. `ingest` admits only a request that matches an authorized workload; an admitted crawl
+prints `stage_receipt` for the first page and `stage_receipts` for all admitted pages, and every
+refusal is recorded under `<stage-root>/refusals/`.
 
 ## Output
 

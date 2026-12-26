@@ -69,7 +69,7 @@ class RobotsPolicyTests(unittest.TestCase):
         from web_ingestion.policy import evaluate_robots
 
         robots = """\
-User-agent: ControlledWebIngestion
+User-agent: WebIngestGate
 Disallow: /private
 Crawl-delay: 3
 \nUser-agent: *
@@ -82,6 +82,52 @@ Disallow:
         self.assertEqual(denied.reason, "robots_disallow")
         self.assertTrue(allowed.allowed)
         self.assertEqual(allowed.crawl_delay_seconds, 3.0)
+        self.assertEqual(len(denied.source_digest), 64)
+        self.assertEqual(denied.source_digest, allowed.source_digest)
+        self.assertNotEqual(denied.source_digest, "0" * 64)
+
+    def test_default_user_agent_comes_from_the_policy_declaration(self):
+        from web_ingestion import declarations
+        from web_ingestion.policy import evaluate_robots
+
+        robots = "User-agent: WebIngestGate\nDisallow: /private\n"
+        self.assertEqual(declarations.user_agent(), "WebIngestGate/1.0")
+        self.assertFalse(evaluate_robots(robots, "https://example.com/private/x").allowed)
+
+
+def _staged_record(**overrides):
+    from web_ingestion import declarations
+
+    record = {
+        "candidate": "trafilatura",
+        "request_id": "a" * 24,
+        "workload_id": "static-example-domain",
+        "purpose": "verify explicit promotion remains separate",
+        "route": "trafilatura",
+        "requested_url": "https://example.com/",
+        "final_url": "https://example.com/",
+        "source_url": "https://example.com/",
+        "content_sha256": hashlib.sha256(b"body held only in memory").hexdigest(),
+        "status": "success",
+        "content_type": "text/html",
+        "fetched_at": "2026-07-13T00:00:00+00:00",
+        "parser_version": "trafilatura@fixture",
+        "robots_decision": "allowed",
+        "robots_reason": "robots_allowed",
+        "robots_sha256": "b" * 64,
+        "crawl_delay_seconds": 0.0,
+        "policy_decision": "admitted",
+        "policy_reason": "authorized_workload:static-example-domain",
+        "policy_version": declarations.policy_version(),
+        "redirect_chain": ["https://example.com/"],
+        "dedupe_decision": "unique",
+        "budget": {"max_pages": 1, "timeout_seconds": 30},
+        "page_index": 0,
+        "pages_discovered": 1,
+        "quality": {"characters": 26, "title_present": False, "discovered_count": 1},
+    }
+    record.update(overrides)
+    return record
 
 
 class StagingPromotionTests(unittest.TestCase):
@@ -91,26 +137,7 @@ class StagingPromotionTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             store = StageStore(Path(directory))
-            record = {
-                "candidate": "crawl4ai",
-                "request_id": "a" * 24,
-                "purpose": "verify explicit promotion remains separate",
-                "route": "trafilatura",
-                "requested_url": "https://example.com/",
-                "final_url": "https://example.com/",
-                "source_url": "https://example.com/",
-                "content_sha256": hashlib.sha256(b"body held only in memory").hexdigest(),
-                "status": "success",
-                "content_type": "text/html",
-                "fetched_at": "2026-07-13T00:00:00+00:00",
-                "parser_version": "crawl4ai@fixture",
-                "robots_decision": "allowed",
-                "policy_decision": "admitted",
-                "redirect_chain": ["https://example.com/"],
-                "dedupe_decision": "unique",
-                "budget": {"max_pages": 1, "timeout_seconds": 30},
-                "quality": {"characters": 26, "title_present": False, "discovered_count": 1},
-            }
+            record = _staged_record()
             stage_path = store.stage(record)
             staged = json.loads(stage_path.read_text())
 
@@ -131,31 +158,95 @@ class StagingPromotionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             store = StageStore(Path(directory))
             staged = store.stage(
-                {
-                    "candidate": "fixture",
-                    "requested_url": "https://example.com/private",
-                    "final_url": "https://example.com/private",
-                    "source_url": "https://example.com/private",
-                    "content_sha256": hashlib.sha256(b"").hexdigest(),
-                    "status": "skipped",
-                    "content_type": "text/html",
-                    "fetched_at": "2026-07-13T00:00:00+00:00",
-                    "parser_version": "fixture",
-                    "robots_decision": "denied",
-                    "policy_decision": "rejected",
-                }
+                _staged_record(
+                    status="skipped",
+                    robots_decision="disallowed",
+                    robots_reason="robots_disallow",
+                    policy_decision="denied",
+                    policy_reason="workload_not_authorized",
+                )
             )
             with self.assertRaises(PromotionError):
                 store.promote(staged, explicit_confirmation=True)
 
+    def test_promotion_refuses_a_tampered_receipt(self):
+        from web_ingestion.policy import PromotionError
+        from web_ingestion.staging import StageStore
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = StageStore(Path(directory))
+            stage_path = store.stage(_staged_record())
+            tampered = json.loads(stage_path.read_text(encoding="utf-8"))
+            tampered["final_url"] = "https://example.com/other"
+            stage_path.write_text(json.dumps(tampered), encoding="utf-8")
+            with self.assertRaisesRegex(PromotionError, "not authentic"):
+                store.promote(stage_path, explicit_confirmation=True)
+
+    def test_refusal_receipt_is_signed_and_records_the_denial(self):
+        from web_ingestion.integrity import load_public_key, verify_record
+        from web_ingestion.schema import validate_named
+        from web_ingestion.staging import StageStore
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = StageStore(Path(directory))
+            path = store.record_refusal(
+                stage="allowlist",
+                reason="workload_not_authorized",
+                requested_url_sha256="a" * 64,
+                requested_url="https://example.com/",
+                purpose="fixture purpose",
+                mode="static",
+            )
+            record = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(validate_named(record, "refusal-receipt"), [])
+            public_key = load_public_key(Path(directory) / "issuer" / "ed25519.pub.pem")
+            verify_record(record, public_key)
+            self.assertEqual(record["stage"], "allowlist")
+            self.assertNotIn("content", record)
+
+    def test_promotion_refuses_a_receipt_from_another_policy_version(self):
+        from web_ingestion.policy import PromotionError
+        from web_ingestion.staging import StageStore
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = StageStore(Path(directory))
+            stage_path = store.stage(_staged_record(policy_version="f" * 64))
+            with self.assertRaisesRegex(PromotionError, "different policy version"):
+                store.promote(stage_path, explicit_confirmation=True)
+
+    def test_promoted_receipt_is_re_signed_by_the_issuer(self):
+        from web_ingestion.integrity import load_public_key, verify_record
+        from web_ingestion.staging import StageStore
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            store = StageStore(root)
+            stage_path = store.stage(_staged_record())
+            promoted_path = store.promote(stage_path, explicit_confirmation=True)
+            promoted = json.loads(promoted_path.read_text(encoding="utf-8"))
+            verify_record(promoted, load_public_key(root / "issuer" / "ed25519.pub.pem"))
+            self.assertEqual(promoted["promotion_state"], "promoted")
+
+    def test_issuer_public_key_is_written_beside_an_existing_private_key(self):
+        from web_ingestion.integrity import load_or_create_issuer
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = load_or_create_issuer(root)
+            (root / "ed25519.pub.pem").unlink()
+            again = load_or_create_issuer(root)
+            self.assertEqual(first.key_id, again.key_id)
+            self.assertTrue((root / "ed25519.pub.pem").is_file())
+
 
 class ContentTypePolicyTests(unittest.TestCase):
-    def test_accepts_html_text_and_pdf_but_rejects_executable_content(self):
+    def test_accepts_declared_media_types_and_rejects_pdf_and_executables(self):
         from web_ingestion.policy import is_allowed_content_type
 
         self.assertTrue(is_allowed_content_type("text/html; charset=utf-8"))
-        self.assertTrue(is_allowed_content_type("application/pdf"))
+        self.assertTrue(is_allowed_content_type("text/markdown"))
         self.assertTrue(is_allowed_content_type("text/plain"))
+        self.assertFalse(is_allowed_content_type("application/pdf"))
         self.assertFalse(is_allowed_content_type("application/octet-stream"))
 
 

@@ -114,9 +114,10 @@ class FirecrawlClientTests(unittest.TestCase):
 
         result = FirecrawlClient(self.endpoint).scrape("https://example.com/")
 
-        self.assertEqual(result.title, "Fixture")
-        self.assertEqual(result.final_url, "https://example.com/")
-        self.assertEqual(result.content, "# Fixture")
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0].title, "Fixture")
+        self.assertEqual(result[0].final_url, "https://example.com/")
+        self.assertEqual(result[0].content, "# Fixture")
         self.assertEqual(self.server.requests[0][0], "/v1/scrape")
 
     def test_crawl_polls_to_completion_and_applies_page_limit_client_side(self):
@@ -124,8 +125,8 @@ class FirecrawlClientTests(unittest.TestCase):
 
         result = FirecrawlClient(self.endpoint).crawl("https://example.com/", max_pages=1)
 
-        self.assertEqual(result.discovered_count, 1)
-        self.assertEqual(result.content, "# One")
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0].content, "# One")
         self.assertEqual(self.server.requests[0][1]["limit"], 1)
         self.assertEqual(self.server.requests[0][1]["maxConcurrency"], 1)
         self.assertEqual(self.server.requests[0][1]["maxDiscoveryDepth"], 1)
