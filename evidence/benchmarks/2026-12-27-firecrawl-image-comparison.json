@@ -1,0 +1,105 @@
+{
+  "schema": "web-ingest-gate-firecrawl-image-comparison-v1",
+  "generated_at": "2026-12-27T11:56:14.122037+00:00",
+  "base_commit": "e190d161b920df7e21692f46bb5a0086575b72a4",
+  "subject": "comparison of the current Firecrawl API image 2.10.30 with the pre-refresh 2.10.19 API image in one window, following evidence/benchmarks/2026-12-27-firecrawl-timeout-probe.json",
+  "method": {
+    "client_deadline_seconds": 180.0,
+    "host_ticket": "16602",
+    "current_api_image": "ghcr.io/firecrawl/firecrawl@sha256:66deea195d7d67cfdd1cdcb3dfdd7f330a68d3ef6f77d3e84490f5e5a89ffa94",
+    "old_api_image": "ghcr.io/firecrawl/firecrawl@sha256:e6860ab406e738b632cc41b02a54085575909a1da1fbe4b3577b8339257fee70",
+    "old_api_image_local_id_after_pull": "sha256:1f5943fa898d85dc9e5c975a29630b1215b897ef6105e3defb9aa711fa9d4550",
+    "old_api_image_source": "system/supply-chain/firecrawl-provenance.json at the parent of 7c6fc59 (runtime_image_release 2.10.19)",
+    "isolation": "both variants used the tracked Compose topology (current redis, rabbitmq, playwright-service and nuq-postgres review digests); the old variant swapped only the api image digest through an untracked Compose override; each variant ran in one disposable loopback topology",
+    "measurements": [
+      "direct HTTP GET of the ten quotes pages before and after the Firecrawl steps",
+      "Firecrawl scrape of https://example.com/ and https://quotes.toscrape.com/",
+      "two sequential Firecrawl crawls of https://quotes.toscrape.com/ with max_pages 10",
+      "docker stats --no-stream every 2.5 s during each crawl"
+    ]
+  },
+  "results": {
+    "2.10.30": {
+      "direct_http_ten_pages_seconds": {
+        "before": 28.41,
+        "after": 27.3
+      },
+      "direct_http_ten_pages_ok": [
+        10,
+        10
+      ],
+      "scrape_seconds": {
+        "example.com": 1.23,
+        "quotes.toscrape.com": 3.78
+      },
+      "crawl_runs": [
+        {
+          "round": 1,
+          "elapsed_seconds": 90.45,
+          "pages": 10,
+          "error": null,
+          "container_peak_cpu_percent": 70.85
+        },
+        {
+          "round": 2,
+          "elapsed_seconds": 75.0,
+          "pages": 10,
+          "error": null,
+          "container_peak_cpu_percent": 71.68
+        }
+      ]
+    },
+    "2.10.19": {
+      "direct_http_ten_pages_seconds": {
+        "before": 26.13,
+        "after": 20.97
+      },
+      "direct_http_ten_pages_ok": [
+        10,
+        10
+      ],
+      "scrape_seconds": {
+        "example.com": 1.27,
+        "quotes.toscrape.com": 4.66
+      },
+      "crawl_runs": [
+        {
+          "round": 1,
+          "elapsed_seconds": 122.5,
+          "pages": 2,
+          "error": null,
+          "container_peak_cpu_percent": 80.58
+        },
+        {
+          "round": 2,
+          "elapsed_seconds": 15.04,
+          "pages": 0,
+          "error": "RuntimeError: Firecrawl completed crawl without valid pages",
+          "container_peak_cpu_percent": 67.47
+        }
+      ]
+    }
+  },
+  "cleanup": {
+    "after_2_10_30_resources": {
+      "containers": 0,
+      "volumes": 0,
+      "networks": 0,
+      "published_listener": 0
+    },
+    "after_2_10_19_resources": {
+      "containers": 0,
+      "volumes": 0,
+      "networks": 0,
+      "published_listener": 0
+    },
+    "old_image_removed_after_comparison": true
+  },
+  "finding": "The old 2.10.19 image was slower and less reliable in the same window: its first crawl ran 122.5 s and returned two pages, and its second crawl ended after 15.0 s with no valid pages, while 2.10.30 returned ten pages in 90.5 s and 75.0 s. Single-page scrapes were similar (example.com 1.23 s against 1.27 s; quotes 3.78 s against 4.66 s). The slow external network (ten direct pages 26.13-28.41 s in this window) and Firecrawl's per-page overhead remain the cause of the >45 s crawl; the refresh to 2.10.30 did not cause the timeout.",
+  "limits": [
+    "One window and two crawl rounds per variant; the network was slower than in the earlier probe window (ten direct pages 26-28 s against 21.6-23.5 s).",
+    "The old image was removed after the comparison; the host returned to the reviewed pinned set.",
+    "The reason the second 2.10.19 crawl completed without valid pages was not recorded.",
+    "Container CPU samples collapsed the container name suffix; each crawl records one container's peak percentage."
+  ]
+}
