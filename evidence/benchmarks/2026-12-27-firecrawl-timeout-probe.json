@@ -1,0 +1,75 @@
+{
+  "schema": "web-ingest-gate-firecrawl-timeout-probe-v1",
+  "generated_at": "2026-12-27T10:16:11.633001+00:00",
+  "base_commit": "8a536bf08019f9df479b8074efae7bfdbf3176f2",
+  "subject": "firecrawl crawl of the ten quotes pages exceeded the 45 s client deadline in evidence/benchmarks/2026-12-27-web-ingest-gate-framework-benchmark-v3.json",
+  "method": {
+    "client_deadline_seconds": 180.0,
+    "host_ticket": "84783",
+    "user_agent": "AgenticWebIngestionBenchmark/0.1 (+local, contact: disabled)",
+    "measurements": [
+      "direct HTTP GET of the ten quotes pages before, inside and after the Firecrawl runs",
+      "Firecrawl scrape of https://example.com/ and https://quotes.toscrape.com/",
+      "two sequential Firecrawl crawls of https://quotes.toscrape.com/ with max_pages 10 through one disposable loopback topology",
+      "docker stats --no-stream every 2.5 s during each crawl"
+    ]
+  },
+  "network_baseline": {
+    "direct_http_ten_pages_seconds": {
+      "before": 23.51,
+      "inside": 21.6,
+      "after": 21.75
+    },
+    "direct_http_ten_pages_ok": [
+      10,
+      10,
+      10
+    ],
+    "single_request_breakdown_seconds": {
+      "quotes.toscrape.com": {
+        "dns_lookup": 0.002,
+        "tcp_connect": 0.005,
+        "tls_handshake": 1.875,
+        "time_starttransfer": 2.688,
+        "time_total": 3.176
+      },
+      "example.com": {
+        "dns_lookup": 0.002,
+        "tcp_connect": 0.006,
+        "tls_handshake": 1.432,
+        "time_starttransfer": 2.6,
+        "time_total": 2.6
+      }
+    }
+  },
+  "firecrawl": {
+    "scrape_seconds": {
+      "example.com": 3.3,
+      "quotes.toscrape.com": 5.08
+    },
+    "crawl_runs": [
+      {
+        "round": 1,
+        "elapsed_seconds": 55.48,
+        "pages": 10,
+        "error": null,
+        "container_peak_cpu_percent": 71.33
+      },
+      {
+        "round": 2,
+        "elapsed_seconds": 89.06,
+        "pages": 7,
+        "error": null,
+        "container_peak_cpu_percent": 67.78
+      }
+    ]
+  },
+  "finding": "The external network latency is high but steady (about 22 s for ten direct page fetches; TLS handshake 1.4-1.9 s), and Firecrawl adds a per-page browser step (5.08 s per quotes page against about 2.2 s direct) with large run-to-run variance (55.5 s for ten pages, 89.1 s for seven); together they push the ten-page crawl past the 45 s benchmark deadline. No transient network spike and no CPU saturation (peak 71%) were observed.",
+  "limits": [
+    "The old image 2.10.19 was not compared with the current 2.10.30.",
+    "The cause of the high network latency (path, proxy or peer) was not located.",
+    "The probe sampled one window on 2026-12-27; single-request breakdown values were measured at 17:17 CST before the probe ticket and rounded to milliseconds.",
+    "The container CPU sample collapsed the container name suffix; it records one container's peak percentage per crawl.",
+    "The second crawl returned seven pages with no error; its reason was not recorded."
+  ]
+}
