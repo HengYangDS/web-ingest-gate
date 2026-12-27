@@ -27,6 +27,7 @@ STAGE_REQUIRED_FIELDS = frozenset(
         "fetched_at",
         "parser_version",
         "robots_decision",
+        "content_signal",
         "policy_decision",
     }
 )
@@ -69,6 +70,11 @@ class RobotsDecision:
     reason: str
     crawl_delay_seconds: float | None
     source_digest: str = ""
+    content_signal_name: str = field(
+        default_factory=lambda: declarations.content_signal()["signal"]
+    )
+    content_signal_value: str = "unspecified"
+    content_signal_allowed: bool = True
 
 
 class PromotionError(ValueError):
@@ -167,6 +173,59 @@ def validate_redirect_chain(
     return latest
 
 
+CONTENT_SIGNAL_NAMES = frozenset({"search", "ai-input", "ai-train"})
+CONTENT_SIGNAL_VALUES = frozenset({"yes", "no"})
+
+
+def _robots_groups(robots_text: str) -> list[tuple[list[str], list[tuple[str, str]]]]:
+    groups: list[tuple[list[str], list[tuple[str, str]]]] = []
+    agents: list[str] = []
+    directives: list[tuple[str, str]] = []
+    in_group = False
+    for raw in robots_text.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line or ":" not in line:
+            continue
+        name, _, value = line.partition(":")
+        name = name.strip().lower()
+        value = value.strip()
+        if name == "user-agent":
+            if in_group and directives:
+                groups.append((agents, directives))
+                agents, directives = [], []
+            agents.append(value)
+            in_group = True
+        elif in_group:
+            directives.append((name, value))
+    if in_group:
+        groups.append((agents, directives))
+    return groups
+
+
+def parse_content_signals(robots_text: str, *, user_agent: str | None = None) -> dict[str, str]:
+    """Return the Content-Signal values of the group that applies to the gate's user agent."""
+    agent = (user_agent or ingestion_agent()).lower()
+    groups = _robots_groups(robots_text)
+    specific = [
+        group
+        for group in groups
+        if any(name and name != "*" and name.lower() in agent for name in group[0])
+    ]
+    selected = specific or [group for group in groups if any(name == "*" for name in group[0])]
+    signals: dict[str, str] = {}
+    for _agents, directives in selected:
+        for name, value in directives:
+            if name != "content-signal":
+                continue
+            for pair in value.split(","):
+                key, separator, raw_value = pair.partition("=")
+                key = key.strip().lower()
+                raw_value = raw_value.strip().lower()
+                if separator and key in CONTENT_SIGNAL_NAMES and raw_value in CONTENT_SIGNAL_VALUES:
+                    signals[key] = raw_value
+    return signals
+
+
 def evaluate_robots(
     robots_text: str,
     url: str,
@@ -180,11 +239,20 @@ def evaluate_robots(
     allowed = parser.can_fetch(agent, url)
     delay = parser.crawl_delay(agent)
     digest = source_digest or hashlib.sha256(robots_text.encode("utf-8")).hexdigest()
+    signal_policy = declarations.content_signal()
+    signal_name = signal_policy["signal"]
+    signal_value = parse_content_signals(robots_text, user_agent=agent).get(
+        signal_name, "unspecified"
+    )
+    signal_allowed = not (signal_policy["respect_no"] and signal_value == "no")
     return RobotsDecision(
         allowed,
         "robots_allowed" if allowed else "robots_disallow",
         float(delay) if delay is not None else None,
         digest,
+        signal_name,
+        signal_value,
+        signal_allowed,
     )
 
 

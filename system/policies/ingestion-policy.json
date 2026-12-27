@@ -14,7 +14,11 @@
     "required_before_recursive_crawl": true,
     "respect_disallow": true,
     "respect_crawl_delay": true,
-    "user_agent": "WebIngestGate/1.0"
+    "user_agent": "WebIngestGate/1.0",
+    "content_signal": {
+      "signal": "ai-input",
+      "respect_no": true
+    }
   },
   "content": {
     "allowed_media_types": ["text/html", "text/plain", "text/markdown"],

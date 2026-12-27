@@ -22,6 +22,7 @@ class SchemaContractTests(unittest.TestCase):
             "robots_reason": "robots_allowed",
             "robots_sha256": "b" * 64,
             "crawl_delay_seconds": 0.0,
+            "content_signal": {"signal": "ai-input", "value": "yes", "decision": "allowed"},
             "policy_decision": "admitted",
             "policy_reason": "authorized_workload:static-example-domain",
             "policy_version": "c" * 64,
@@ -41,6 +42,14 @@ class SchemaContractTests(unittest.TestCase):
         from web_ingestion.schema import validate_named
 
         self.assertEqual(validate_named(self.stage_receipt(), "stage-receipt"), [])
+
+    def test_stage_schema_rejects_a_content_signal_outside_the_contract(self):
+        from web_ingestion.schema import validate_named
+
+        invalid = copy.deepcopy(self.stage_receipt())
+        invalid["content_signal"] = {"signal": "ai-input", "value": "maybe", "decision": "allowed"}
+        errors = validate_named(invalid, "stage-receipt")
+        self.assertTrue(any("content_signal" in error for error in errors), errors)
 
     def test_stage_schema_rejects_unknown_top_level_fields(self):
         from web_ingestion.schema import validate_named

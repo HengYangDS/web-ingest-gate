@@ -40,6 +40,7 @@
         "target",
         "allowlist",
         "robots",
+        "content_signal",
         "transport",
         "content_type",
         "extraction",
@@ -47,7 +48,8 @@
         "handler",
         "page",
         "page_target",
-        "page_robots"
+        "page_robots",
+        "page_content_signal"
       ]
     },
     "reason": {

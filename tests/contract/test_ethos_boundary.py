@@ -86,6 +86,8 @@ class EthosAdopterBoundaryTests(unittest.TestCase):
             {
                 "__future__",
                 "argparse",
+                "base64",
+                "binascii",
                 "certifi",
                 "collections",
                 "contextlib",

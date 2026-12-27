@@ -275,6 +275,10 @@ class ControllerReceiptTests(unittest.TestCase):
         self.assertEqual(persisted["robots_decision"], "allowed")
         self.assertEqual(persisted["robots_reason"], "robots_allowed")
         self.assertEqual(persisted["robots_sha256"], "c" * 64)
+        self.assertEqual(
+            persisted["content_signal"],
+            {"signal": "ai-input", "value": "unspecified", "decision": "allowed"},
+        )
         self.assertEqual(len(persisted["policy_version"]), 64)
         self.assertEqual(persisted["page_index"], 0)
         self.assertIn("issuer_key_id", persisted)

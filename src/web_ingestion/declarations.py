@@ -47,6 +47,13 @@ def user_agent() -> str:
     return str(ingestion_policy()["robots"]["user_agent"])
 
 
+def content_signal() -> dict[str, Any]:
+    declaration = ingestion_policy()["robots"].get("content_signal")
+    if not isinstance(declaration, dict):
+        raise DeclarationError("ingestion policy declares no content_signal policy")
+    return {"signal": str(declaration["signal"]), "respect_no": bool(declaration["respect_no"])}
+
+
 def allowed_media_types() -> frozenset[str]:
     return frozenset(str(item) for item in ingestion_policy()["content"]["allowed_media_types"])
 

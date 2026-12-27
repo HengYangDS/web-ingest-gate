@@ -8,6 +8,15 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Added
 
+- `web-ingest attest-receipt` maps a signed receipt to an in-toto Statement v1 in a DSSE envelope
+  signed over the DSSE pre-authentication encoding, and `web-ingest verify-attestation` verifies
+  the envelope, subject digest and embedded receipt offline. The canonical receipt stays the stored
+  record; the envelope is derived on demand.
+- `Content-Signal` is a policy input: `ingestion-policy.json` declares the signal (`ai-input`) and
+  that a `no` refuses (`respect_no`), robots evaluation reads the directive with robots.txt group
+  precedence, a `no` writes a refusal receipt under `content_signal` or `page_content_signal`, and
+  staged and promotion receipts record the `content_signal` value and decision. DR-0009 records the
+  decision and its relation to DR-0008.
 - Authorized workload `recruitment-spark-releases` (`https://spark.apache.org/releases/`, static
   mode, one page, 45 s) for the data-department-recruitment consumer pilot. The
   `web-ingest validate-workloads` command requires the three reviewed workloads to be present in

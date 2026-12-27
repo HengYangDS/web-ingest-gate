@@ -20,6 +20,7 @@
     "robots_reason",
     "robots_sha256",
     "crawl_delay_seconds",
+    "content_signal",
     "policy_decision",
     "policy_reason",
     "policy_version",
@@ -91,6 +92,25 @@
     "crawl_delay_seconds": {
       "type": "number",
       "minimum": 0
+    },
+    "content_signal": {
+      "type": "object",
+      "required": ["signal", "value", "decision"],
+      "properties": {
+        "signal": {
+          "type": "string",
+          "pattern": ".+"
+        },
+        "value": {
+          "type": "string",
+          "enum": ["yes", "no", "unspecified"]
+        },
+        "decision": {
+          "type": "string",
+          "enum": ["allowed", "refused"]
+        }
+      },
+      "additionalProperties": false
     },
     "policy_decision": {
       "type": "string"

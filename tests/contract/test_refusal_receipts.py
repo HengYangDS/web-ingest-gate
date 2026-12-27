@@ -222,6 +222,29 @@ class RefusalReceiptTests(unittest.TestCase):
         self.assertEqual(refusals[0]["stage"], "robots")
         self.assertEqual(refusals[0]["reason"], "robots_disallow")
 
+    def test_content_signal_no_is_decided_before_the_page_and_leaves_a_refusal(self):
+        from web_ingestion import IngestionError
+        from web_ingestion.policy import RobotsDecision
+
+        class ContentSignalRefused(_FakeHttpClient):
+            def __init__(self):
+                super().__init__()
+                self.robots = RobotsDecision(
+                    True, "robots_allowed", None, "c" * 64, "ai-input", "no", False
+                )
+
+        client = ContentSignalRefused()
+        controller = self._controller(http_client=client)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(IngestionError, "content_signal_disallow:ai-input"):
+                controller.ingest(self._request(), stage_root=root)
+            refusals = self._refusals(root)
+        self.assertEqual(client.calls, [("robots", "https://example.com/")])
+        self.assertEqual(refusals[0]["stage"], "content_signal")
+        self.assertEqual(refusals[0]["reason"], "content_signal_disallow:ai-input")
+        self.assertEqual(len(refusals[0]["signature"]), 128)
+
     def test_unapproved_content_type_fails_closed_with_a_refusal(self):
         from web_ingestion import IngestionController, IngestionError
 
@@ -305,6 +328,42 @@ class RefusalReceiptTests(unittest.TestCase):
         page_refusal = next(refusal for refusal in refusals if refusal["stage"] == "page_robots")
         self.assertEqual(page_refusal["reason"], "robots_disallow")
         self.assertEqual(page_refusal["page_url"], "https://example.com/blocked")
+
+    def test_a_page_refused_by_content_signal_leaves_a_page_refusal_receipt(self):
+        from web_ingestion import ExtractedPage, IngestionError
+        from web_ingestion.policy import RobotsDecision
+
+        class PageSignalRefused(_FakeHttpClient):
+            def fetch_robots(self, url: str, *, timeout_seconds: float):
+                self.calls.append(("robots", url))
+                if url.rstrip("/") == "https://example.com/signal":
+                    return RobotsDecision(
+                        True, "robots_allowed", None, "d" * 64, "ai-input", "no", False
+                    )
+                return self.robots
+
+        controller = self._controller(
+            http_client=PageSignalRefused(),
+            workloads=_workloads(mode="browser", purpose="validate page content signal refusal"),
+            browser_handler=lambda _: [
+                ExtractedPage("blocked body", "Blocked", "https://example.com/signal")
+            ],
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(IngestionError, "no_page_admitted"):
+                controller.ingest(
+                    self._request(mode="browser", purpose="validate page content signal refusal"),
+                    stage_root=root,
+                )
+            refusals = self._refusals(root)
+            staged = list((root / "staging").glob("*.json")) if (root / "staging").exists() else []
+        self.assertEqual(staged, [])
+        page_refusal = next(
+            refusal for refusal in refusals if refusal["stage"] == "page_content_signal"
+        )
+        self.assertEqual(page_refusal["reason"], "content_signal_disallow:ai-input")
+        self.assertEqual(page_refusal["page_url"], "https://example.com/signal")
 
     def test_missing_browser_handler_and_private_redirect_reasons_leave_safe_refusals(self):
         from web_ingestion import IngestionController, IngestionError

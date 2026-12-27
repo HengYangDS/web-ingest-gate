@@ -10,10 +10,11 @@ import sys
 from pathlib import Path
 
 from . import declarations
+from .attestation import PAYLOAD_TYPE, envelope_for_receipt, verify_envelope
 from .bridge import BridgeError, RagBridge
 from .contracts import IngestionError, IngestionRequest
 from .controller import IngestionController
-from .integrity import IntegrityError, load_public_key, verify_record
+from .integrity import IntegrityError, load_issuer, load_public_key, verify_record
 from .policy import PromotionError
 from .presentation import Problem, Result, emit
 from .runtime import RuntimeFailure, stage_with_firecrawl
@@ -27,6 +28,8 @@ REFUSAL_IMPACT = {
     "prepare-rag": "No bridge manifest was written.",
     "validate-workloads": "No validation evidence was recorded.",
     "verify-receipt": "The receipt was not verified against the supplied issuer key.",
+    "attest-receipt": "No DSSE attestation was written for the receipt.",
+    "verify-attestation": "The attestation was not verified against the supplied issuer key.",
 }
 
 REFUSAL_FIX = {
@@ -94,6 +97,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     verify.add_argument("--receipt", required=True, type=Path)
     verify.add_argument("--public-key", required=True, type=Path)
+    attest = subcommands.add_parser(
+        "attest-receipt",
+        parents=[output],
+        help="map one signed receipt to an in-toto Statement in a DSSE envelope",
+    )
+    attest.add_argument("--stage-root", required=True, type=Path)
+    attest.add_argument("--receipt", required=True, type=Path)
+    attest.add_argument("--out", required=True, type=Path)
+    verify_attestation = subcommands.add_parser(
+        "verify-attestation",
+        parents=[output],
+        help="verify one DSSE attestation offline against a public key file",
+    )
+    verify_attestation.add_argument("--attestation", required=True, type=Path)
+    verify_attestation.add_argument("--public-key", required=True, type=Path)
     return parser
 
 
@@ -194,6 +212,37 @@ def _execute(args: argparse.Namespace) -> Result:
                 ("receipt", str(args.receipt)),
                 ("verified", "true"),
                 ("promotion_state", str(document.get("promotion_state"))),
+            ),
+        )
+    if args.command == "attest-receipt":
+        issuer = load_issuer(args.stage_root / "issuer")
+        document = json.loads(args.receipt.read_text(encoding="utf-8"))
+        if not isinstance(document, dict):
+            raise IntegrityError("receipt_not_an_object")
+        verify_record(document, issuer.public_key)
+        envelope = envelope_for_receipt(document, issuer)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(
+            json.dumps(envelope, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        return Result(
+            command="attest-receipt",
+            ok=True,
+            fields=(("attestation", str(args.out)), ("payload_type", PAYLOAD_TYPE)),
+        )
+    if args.command == "verify-attestation":
+        document = json.loads(args.attestation.read_text(encoding="utf-8"))
+        if not isinstance(document, dict):
+            raise IntegrityError("dsse_envelope_malformed")
+        statement = verify_envelope(document, load_public_key(args.public_key))
+        return Result(
+            command="verify-attestation",
+            ok=True,
+            fields=(
+                ("attestation", str(args.attestation)),
+                ("verified", "true"),
+                ("predicate_type", str(statement.get("predicateType"))),
             ),
         )
     raise AssertionError(f"unknown command {args.command}")

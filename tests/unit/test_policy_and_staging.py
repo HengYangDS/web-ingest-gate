@@ -86,6 +86,72 @@ Disallow:
         self.assertEqual(denied.source_digest, allowed.source_digest)
         self.assertNotEqual(denied.source_digest, "0" * 64)
 
+    def test_content_signal_no_for_ai_input_refuses_admission(self):
+        from web_ingestion.policy import evaluate_robots
+
+        robots = """\
+User-agent: *
+Disallow:
+Content-Signal: search=yes, ai-input=no, ai-train=no
+"""
+        decision = evaluate_robots(robots, "https://example.com/article")
+
+        self.assertTrue(decision.allowed)
+        self.assertEqual(decision.content_signal_name, "ai-input")
+        self.assertEqual(decision.content_signal_value, "no")
+        self.assertFalse(decision.content_signal_allowed)
+
+    def test_content_signal_unspecified_allows_and_uses_the_declared_signal(self):
+        from web_ingestion.policy import evaluate_robots
+
+        decision = evaluate_robots("User-agent: *\nDisallow:\n", "https://example.com/article")
+
+        self.assertTrue(decision.content_signal_allowed)
+        self.assertEqual(decision.content_signal_value, "unspecified")
+        self.assertEqual(decision.content_signal_name, "ai-input")
+
+    def test_content_signal_specific_group_takes_precedence_over_wildcard(self):
+        from web_ingestion.policy import evaluate_robots
+
+        robots = """\
+User-agent: *
+Content-Signal: search=no, ai-input=no
+
+User-agent: WebIngestGate
+Content-Signal: search=yes, ai-input=yes
+"""
+        decision = evaluate_robots(robots, "https://example.com/article")
+
+        self.assertTrue(decision.content_signal_allowed)
+        self.assertEqual(decision.content_signal_value, "yes")
+
+    def test_content_signal_is_case_insensitive_and_ignores_unknown_values(self):
+        from web_ingestion.policy import evaluate_robots
+
+        robots = """\
+User-agent: *
+CONTENT-SIGNAL: Search=YES, AI-Input=NO, ai-train=maybe, unknown=no
+"""
+        decision = evaluate_robots(robots, "https://example.com/article")
+
+        self.assertEqual(decision.content_signal_value, "no")
+        self.assertFalse(decision.content_signal_allowed)
+
+    def test_a_declaration_that_does_not_respect_no_keeps_the_signal_advisory(self):
+        from unittest import mock
+
+        from web_ingestion.policy import evaluate_robots
+
+        robots = "User-agent: *\nContent-Signal: ai-input=no\n"
+        with mock.patch(
+            "web_ingestion.declarations.content_signal",
+            return_value={"signal": "ai-input", "respect_no": False},
+        ):
+            decision = evaluate_robots(robots, "https://example.com/article")
+
+        self.assertEqual(decision.content_signal_value, "no")
+        self.assertTrue(decision.content_signal_allowed)
+
     def test_default_user_agent_comes_from_the_policy_declaration(self):
         from web_ingestion import declarations
         from web_ingestion.policy import evaluate_robots
@@ -116,6 +182,7 @@ def _staged_record(**overrides):
         "robots_reason": "robots_allowed",
         "robots_sha256": "b" * 64,
         "crawl_delay_seconds": 0.0,
+        "content_signal": {"signal": "ai-input", "value": "unspecified", "decision": "allowed"},
         "policy_decision": "admitted",
         "policy_reason": "authorized_workload:static-example-domain",
         "policy_version": declarations.policy_version(),

@@ -47,6 +47,7 @@ RECEIPT_FIELDS = (
     "robots_reason",
     "robots_sha256",
     "crawl_delay_seconds",
+    "content_signal",
     "policy_decision",
     "policy_reason",
     "policy_version",

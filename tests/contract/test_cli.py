@@ -291,6 +291,7 @@ class VerifyReceiptTests(unittest.TestCase):
             "robots_reason": "robots_allowed",
             "robots_sha256": "b" * 64,
             "crawl_delay_seconds": 0.0,
+            "content_signal": {"signal": "ai-input", "value": "unspecified", "decision": "allowed"},
             "policy_decision": "admitted",
             "policy_reason": "authorized_workload:static-example-domain",
             "policy_version": declarations.policy_version(),
@@ -384,3 +385,92 @@ class VerifyReceiptTests(unittest.TestCase):
             self.assertEqual(code, 1)
             document = json.loads(printed.getvalue())
             self.assertIn("issuer_key_mismatch", document["problem"]["evidence"])
+
+    def test_attestation_round_trip_and_refusals(self):
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from web_ingestion.cli import main
+        from web_ingestion.staging import StageStore
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            staged = StageStore(root).stage(self._record())
+            attestation = root / "attestation.dsse.json"
+            printed = io.StringIO()
+            with redirect_stdout(printed):
+                code = main(
+                    [
+                        "attest-receipt",
+                        "--stage-root",
+                        str(root),
+                        "--receipt",
+                        str(staged),
+                        "--out",
+                        str(attestation),
+                        "--json",
+                    ]
+                )
+            self.assertEqual(code, 0)
+            self.assertEqual(
+                json.loads(printed.getvalue())["payload_type"], "application/vnd.in-toto+json"
+            )
+
+            public_key = root / "issuer" / "ed25519.pub.pem"
+            printed = io.StringIO()
+            with redirect_stdout(printed):
+                code = main(
+                    [
+                        "verify-attestation",
+                        "--attestation",
+                        str(attestation),
+                        "--public-key",
+                        str(public_key),
+                        "--json",
+                    ]
+                )
+            self.assertEqual(code, 0)
+            document = json.loads(printed.getvalue())
+            self.assertIs(document["ok"], True)
+            self.assertEqual(document["verified"], "true")
+
+            envelope = json.loads(attestation.read_text(encoding="utf-8"))
+            envelope["payload"] = envelope["payload"][:-4] + "AAAA"
+            tampered = root / "tampered.dsse.json"
+            tampered.write_text(json.dumps(envelope), encoding="utf-8")
+            printed = io.StringIO()
+            with redirect_stdout(printed):
+                code = main(
+                    [
+                        "verify-attestation",
+                        "--attestation",
+                        str(tampered),
+                        "--public-key",
+                        str(public_key),
+                        "--json",
+                    ]
+                )
+            self.assertEqual(code, 1)
+            self.assertIs(json.loads(printed.getvalue())["ok"], False)
+
+            other = StageStore(root / "other")
+            other.stage(self._record())
+            printed = io.StringIO()
+            with redirect_stdout(printed):
+                code = main(
+                    [
+                        "verify-attestation",
+                        "--attestation",
+                        str(attestation),
+                        "--public-key",
+                        str(root / "other" / "issuer" / "ed25519.pub.pem"),
+                        "--json",
+                    ]
+                )
+            self.assertEqual(code, 1)
+            self.assertIn(
+                "dsse_signature_invalid", json.loads(printed.getvalue())["problem"]["evidence"]
+            )

@@ -195,6 +195,11 @@ class IngestionController:
             "robots_reason": robots.reason,
             "robots_sha256": robots.source_digest or hashlib.sha256(b"").hexdigest(),
             "crawl_delay_seconds": float(robots.crawl_delay_seconds or 0.0),
+            "content_signal": {
+                "signal": robots.content_signal_name,
+                "value": robots.content_signal_value,
+                "decision": "allowed" if robots.content_signal_allowed else "refused",
+            },
             "policy_decision": "admitted",
             "policy_reason": f"authorized_workload:{workload_id}",
             "policy_version": declarations.policy_version(),
@@ -235,6 +240,15 @@ class IngestionController:
                 request,
                 "robots",
                 robots.reason,
+                workload_id=workload_id,
+                public_target=True,
+            )
+        if not robots.content_signal_allowed:
+            self._refuse(
+                stage_root,
+                request,
+                "content_signal",
+                f"content_signal_disallow:{robots.content_signal_name}",
                 workload_id=workload_id,
                 public_target=True,
             )
@@ -364,6 +378,18 @@ class IngestionController:
                     request,
                     "page_robots",
                     page_robots.reason,
+                    workload_id=workload_id,
+                    public_target=True,
+                    page_url=page.final_url,
+                    public_page=True,
+                )
+                continue
+            if not page_robots.content_signal_allowed:
+                self._record_refusal(
+                    stage_root,
+                    request,
+                    "page_content_signal",
+                    f"content_signal_disallow:{page_robots.content_signal_name}",
                     workload_id=workload_id,
                     public_target=True,
                     page_url=page.final_url,
