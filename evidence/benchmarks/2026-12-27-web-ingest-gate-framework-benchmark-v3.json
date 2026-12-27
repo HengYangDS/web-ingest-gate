@@ -1,0 +1,524 @@
+{
+  "base_commit": "41ee30249af31eff06a7c258b843c3f44cdbe49e",
+  "decisions": {
+    "crawl4ai": {
+      "next_gate": "Use only behind a small, provenance-preserving ingestion adapter; retain no global installation and no MCP/default-tool registration.",
+      "reason": "Passed static, JavaScript-rendered, and bounded ten-page crawl workloads with the existing local Chrome, with the JavaScript marker present.",
+      "state": "admit-as-library"
+    },
+    "crawlee": {
+      "next_gate": "Any real pipeline must use ThrottlingRequestManager or an equivalent per-domain delay control before admission to recurring site crawling.",
+      "reason": "Passed static, JavaScript-rendered, and bounded ten-page crawl workloads, with the JavaScript marker present.",
+      "state": "admit-as-library-with-condition"
+    },
+    "firecrawl": {
+      "boundary": "On-demand, explicitly invoked, disposable loopback-only ingestion service only. It is not a standing daemon and it is not registered as MCP, a default agent tool, Hermes Dashboard capability, Open WebUI Pipe, or a direct RAG writer.",
+      "next_gate": "Re-check bounded crawl timing and startup with the pinned topology before relying on Firecrawl for multi-page crawl; any image/digest/runtime configuration change requires the same policy, function, resource, listener and teardown evidence before reuse.",
+      "reason": "Static and JavaScript workloads succeeded through a disposable loopback-only topology with the reviewed pinned image set, and the JavaScript marker was present. The bounded ten-page crawl exceeded the 45 s client deadline on two declared-repeat attempts with the current image 2.10.30 (v2 completed it in 37 s on 2.10.19). No container, volume, network or listener remained after each run.",
+      "state": "admit-as-service"
+    },
+    "jina-reader": {
+      "next_gate": "Any use is an explicit egress decision under the local-first boundary; treat availability as a current external fact.",
+      "reason": "The r.jina.ai reader endpoint is reachable again and returned content for the static and JavaScript cases; recursive crawl is outside this reader baseline. It is an external remote reader, not a local deployment candidate.",
+      "state": "hold"
+    },
+    "scrapy-trafilatura": {
+      "next_gate": "Use only where a browser-rendered page is not required; preserve the hard scheduling cap implemented by the benchmark regression test.",
+      "reason": "Passed static and bounded crawl workloads, but the JavaScript marker was absent. Its valid role is static/document-oriented crawling and extraction, not a replacement for browser rendering.",
+      "state": "admit-as-static-library"
+    }
+  },
+  "generated_at": "2026-12-27T08:08:16.278876+00:00",
+  "limits": [
+    "Performance values include isolated process startup and are not a production throughput benchmark.",
+    "Firecrawl elapsed values include starting and removing one disposable Compose topology per case; the 2026-07-14 v2 Firecrawl values were recorded against an already-running service.",
+    "Jina Reader results are the current availability of the external r.jina.ai endpoint, not a local deployment.",
+    "Firecrawl measurements cover one disposable loopback topology per case on arm64, not production capacity or multi-site authorization."
+  ],
+  "records": [
+    {
+      "artifacts": [],
+      "candidate": "crawl4ai",
+      "case": "static",
+      "content_sha256": "5578771c9537434bdace20e4502d5230725d255ab53e3e191db7466e3739d0a3",
+      "discovered_count": 1,
+      "ended_at": "2026-12-27T06:34:52.995996+00:00",
+      "error": null,
+      "final_url": "https://example.com/",
+      "requested_url": "https://example.com/",
+      "resources": {
+        "elapsed_ms": 9041,
+        "max_rss_kb": 150336
+      },
+      "source_url": "https://example.com/",
+      "started_at": "2026-12-27T06:34:43.954914+00:00",
+      "status": "success",
+      "title": "Example Domain"
+    },
+    {
+      "artifacts": [],
+      "candidate": "crawl4ai",
+      "case": "javascript",
+      "content_sha256": "8b0c9c3839bef658ad5c8ab5fbe09089737c312eaff705ee801b67c7dcd62f84",
+      "discovered_count": 1,
+      "ended_at": "2026-12-27T06:45:36.024400+00:00",
+      "error": null,
+      "final_url": "https://quotes.toscrape.com/js/",
+      "requested_url": "https://quotes.toscrape.com/js/",
+      "resources": {
+        "elapsed_ms": 14800,
+        "max_rss_kb": 150768
+      },
+      "source_url": "https://quotes.toscrape.com/js/",
+      "started_at": "2026-12-27T06:45:21.223853+00:00",
+      "status": "success",
+      "title": "Quotes to Scrape"
+    },
+    {
+      "artifacts": [],
+      "candidate": "crawl4ai",
+      "case": "crawl",
+      "content_sha256": "d3dbbf0be6075d7903b23f05729668237cb1a3cc0839fea7704ad0f446d7d235",
+      "discovered_count": 10,
+      "ended_at": "2026-12-27T07:27:04.956310+00:00",
+      "error": null,
+      "final_url": "https://quotes.toscrape.com/",
+      "requested_url": "https://quotes.toscrape.com/",
+      "resources": {
+        "elapsed_ms": 39145,
+        "max_rss_kb": 155408
+      },
+      "source_url": "https://quotes.toscrape.com/",
+      "started_at": "2026-12-27T07:26:25.811026+00:00",
+      "status": "success",
+      "title": "Quotes to Scrape"
+    },
+    {
+      "artifacts": [],
+      "candidate": "crawlee",
+      "case": "static",
+      "content_sha256": "06fe21c5fbf716d5b7fc1ef87cd418a375d9523ad36a951a1e3182a8f42526af",
+      "discovered_count": 1,
+      "ended_at": "2026-12-27T07:28:33.725037+00:00",
+      "error": null,
+      "final_url": "https://example.com/",
+      "requested_url": "https://example.com/",
+      "resources": {
+        "elapsed_ms": 4671,
+        "max_rss_kb": 197120
+      },
+      "source_url": "https://example.com/",
+      "started_at": "2026-12-27T07:28:29.053908+00:00",
+      "status": "success",
+      "title": "Example Domain"
+    },
+    {
+      "artifacts": [],
+      "candidate": "crawlee",
+      "case": "javascript",
+      "content_sha256": "3ebebfe513f7a7be96cd3954bb21574be91c3bad15d15276dc07e151002d3604",
+      "discovered_count": 1,
+      "ended_at": "2026-12-27T07:33:41.828177+00:00",
+      "error": null,
+      "final_url": "https://quotes.toscrape.com/js/",
+      "requested_url": "https://quotes.toscrape.com/js/",
+      "resources": {
+        "elapsed_ms": 14375,
+        "max_rss_kb": 197408
+      },
+      "source_url": "https://quotes.toscrape.com/js/",
+      "started_at": "2026-12-27T07:33:27.453337+00:00",
+      "status": "success",
+      "title": "Quotes to Scrape"
+    },
+    {
+      "artifacts": [],
+      "candidate": "crawlee",
+      "case": "crawl",
+      "content_sha256": "82177c369719552d195a78d6bce9377574903d6b1e75096327185af70b9065c3",
+      "discovered_count": 10,
+      "ended_at": "2026-12-27T07:40:34.898469+00:00",
+      "error": null,
+      "final_url": "https://quotes.toscrape.com/",
+      "requested_url": "https://quotes.toscrape.com/",
+      "resources": {
+        "elapsed_ms": 13786,
+        "max_rss_kb": 198864
+      },
+      "source_url": "https://quotes.toscrape.com/",
+      "started_at": "2026-12-27T07:40:21.112720+00:00",
+      "status": "success",
+      "title": "Quotes to Scrape"
+    },
+    {
+      "artifacts": [],
+      "candidate": "scrapy-trafilatura",
+      "case": "static",
+      "content_sha256": "0a080719be9fbb82a86a45b80dc8c2a430fbe17dc93d23758debac092864d00f",
+      "discovered_count": 1,
+      "ended_at": "2026-12-27T06:26:48.974044+00:00",
+      "error": null,
+      "final_url": "https://example.com/",
+      "requested_url": "https://example.com/",
+      "resources": {
+        "elapsed_ms": 3359,
+        "max_rss_kb": 119488
+      },
+      "source_url": "https://example.com/",
+      "started_at": "2026-12-27T06:26:45.614519+00:00",
+      "status": "success",
+      "title": "Example Domain"
+    },
+    {
+      "artifacts": [],
+      "candidate": "scrapy-trafilatura",
+      "case": "javascript",
+      "content_sha256": "c4e077c9e82a99e180e3bad84ddca597b66f607478d49276596f4da1d3410244",
+      "discovered_count": 1,
+      "ended_at": "2026-12-27T06:26:54.987353+00:00",
+      "error": null,
+      "final_url": "https://quotes.toscrape.com/js/",
+      "requested_url": "https://quotes.toscrape.com/js/",
+      "resources": {
+        "elapsed_ms": 5769,
+        "max_rss_kb": 120096
+      },
+      "source_url": "https://quotes.toscrape.com/js/",
+      "started_at": "2026-12-27T06:26:49.217992+00:00",
+      "status": "success",
+      "title": "Quotes to Scrape"
+    },
+    {
+      "artifacts": [],
+      "candidate": "scrapy-trafilatura",
+      "case": "crawl",
+      "content_sha256": "4d2d74cf3521c9716ddd37077dd4f04989a90e32c9dc6d3dd84fad72babb2466",
+      "discovered_count": 9,
+      "ended_at": "2026-12-27T06:27:15.706138+00:00",
+      "error": null,
+      "final_url": "https://quotes.toscrape.com/",
+      "requested_url": "https://quotes.toscrape.com/",
+      "resources": {
+        "elapsed_ms": 20498,
+        "max_rss_kb": 121488
+      },
+      "source_url": "https://quotes.toscrape.com/",
+      "started_at": "2026-12-27T06:26:55.208020+00:00",
+      "status": "success",
+      "title": "Quotes to Scrape"
+    },
+    {
+      "artifacts": [],
+      "candidate": "jina-reader",
+      "case": "static",
+      "content_sha256": "dfeadd3786ae5a763a9adf31b5096729ff6b3656dcf5e88c865aaaf9917c193b",
+      "discovered_count": 1,
+      "ended_at": "2026-12-27T06:27:33.866213+00:00",
+      "error": null,
+      "final_url": "https://example.com/",
+      "requested_url": "https://example.com/",
+      "resources": {
+        "elapsed_ms": 1212,
+        "max_rss_kb": 42800
+      },
+      "source_url": "https://example.com/",
+      "started_at": "2026-12-27T06:27:32.653645+00:00",
+      "status": "success",
+      "title": "Title: Example Domain"
+    },
+    {
+      "artifacts": [],
+      "candidate": "jina-reader",
+      "case": "javascript",
+      "content_sha256": "3a5f071345fbcf018aed032f179e2948ee3bf99c620255fd06ba1f6966efbb8d",
+      "discovered_count": 1,
+      "ended_at": "2026-12-27T06:27:34.996891+00:00",
+      "error": null,
+      "final_url": "https://quotes.toscrape.com/js/",
+      "requested_url": "https://quotes.toscrape.com/js/",
+      "resources": {
+        "elapsed_ms": 1016,
+        "max_rss_kb": 42784
+      },
+      "source_url": "https://quotes.toscrape.com/js/",
+      "started_at": "2026-12-27T06:27:33.981038+00:00",
+      "status": "success",
+      "title": "Title: Quotes to Scrape"
+    },
+    {
+      "artifacts": [],
+      "candidate": "jina-reader",
+      "case": "crawl",
+      "content_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "discovered_count": 0,
+      "ended_at": "2026-12-27T06:27:36.443316+00:00",
+      "error": "recursive crawl is outside this reader baseline",
+      "final_url": "https://quotes.toscrape.com/",
+      "requested_url": "https://quotes.toscrape.com/",
+      "resources": {
+        "elapsed_ms": 1345,
+        "max_rss_kb": 43040
+      },
+      "source_url": "https://quotes.toscrape.com/",
+      "started_at": "2026-12-27T06:27:35.098011+00:00",
+      "status": "unsupported",
+      "title": null
+    },
+    {
+      "artifacts": [],
+      "candidate": "firecrawl",
+      "case": "static",
+      "content_sha256": "9405b1d765b65f4f2f2197a6fdd12b112c5d27476f6626028a80c4452b288bc2",
+      "discovered_count": 1,
+      "ended_at": "2026-12-27T08:00:03.223666+00:00",
+      "error": null,
+      "final_url": "https://example.com/",
+      "requested_url": "https://example.com/",
+      "resources": {
+        "elapsed_ms": 14700,
+        "max_rss_kb": 42592
+      },
+      "source_url": "https://example.com/",
+      "started_at": "2026-12-27T07:59:48.523544+00:00",
+      "status": "success",
+      "title": "Example Domain"
+    },
+    {
+      "artifacts": [],
+      "candidate": "firecrawl",
+      "case": "javascript",
+      "content_sha256": "3b909d2a7c59e21a8dc3fc09142fcad7e10cbaec12daf85e4a26a8efd7e5d04a",
+      "discovered_count": 1,
+      "ended_at": "2026-12-27T08:01:18.884694+00:00",
+      "error": null,
+      "final_url": "https://quotes.toscrape.com/js/",
+      "requested_url": "https://quotes.toscrape.com/js/",
+      "resources": {
+        "elapsed_ms": 28565,
+        "max_rss_kb": 42768
+      },
+      "source_url": "https://quotes.toscrape.com/js/",
+      "started_at": "2026-12-27T08:00:50.320772+00:00",
+      "status": "success",
+      "title": "Quotes to Scrape"
+    },
+    {
+      "artifacts": [],
+      "candidate": "firecrawl",
+      "case": "crawl",
+      "content_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "discovered_count": 0,
+      "ended_at": "2026-12-27T08:02:34.961515+00:00",
+      "error": "TimeoutError: Firecrawl crawl 01a2b685-2658-7449-bac5-0b8d3588a26b exceeded 45.0 seconds",
+      "final_url": "https://quotes.toscrape.com/",
+      "requested_url": "https://quotes.toscrape.com/",
+      "resources": {
+        "elapsed_ms": 58856,
+        "max_rss_kb": 43728
+      },
+      "source_url": "https://quotes.toscrape.com/",
+      "started_at": "2026-12-27T08:01:36.104854+00:00",
+      "status": "error",
+      "title": null
+    }
+  ],
+  "retry_runs": [
+    {
+      "candidate": "firecrawl",
+      "case": "crawl",
+      "reason": "first attempt returned TimeoutError at the 45 s client deadline; declared-repeat retry under one host ticket",
+      "record": {
+        "artifacts": [],
+        "candidate": "firecrawl",
+        "case": "crawl",
+        "content_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "discovered_count": 0,
+        "ended_at": "2026-12-27T08:05:28.646965+00:00",
+        "error": "TimeoutError: Firecrawl crawl 01a2b687-cce7-7618-9e9b-31646ac607ab exceeded 45.0 seconds",
+        "final_url": "https://quotes.toscrape.com/",
+        "requested_url": "https://quotes.toscrape.com/",
+        "resources": {
+          "elapsed_ms": 58925,
+          "max_rss_kb": 43520
+        },
+        "source_url": "https://quotes.toscrape.com/",
+        "started_at": "2026-12-27T08:04:29.721107+00:00",
+        "status": "error",
+        "title": null
+      }
+    }
+  ],
+  "schema": "web-ingest-gate-framework-benchmark-v3",
+  "scope": {
+    "boundaries": [
+      "no Hermes/Open WebUI/MCP/RAG integration",
+      "no existing Redis/Postgres reuse",
+      "no authenticated or private targets"
+    ],
+    "data_retention": "Normalized metadata, content SHA-256 digests, metrics, and redacted errors only. No response bodies are stored.",
+    "workload": {
+      "crawl": {
+        "max_pages": 10,
+        "per_origin_concurrency": 1,
+        "url": "https://quotes.toscrape.com/"
+      },
+      "javascript": {
+        "max_pages": 1,
+        "per_origin_concurrency": 1,
+        "url": "https://quotes.toscrape.com/js/"
+      },
+      "static": {
+        "max_pages": 1,
+        "per_origin_concurrency": 1,
+        "url": "https://example.com/"
+      }
+    }
+  },
+  "summary": {
+    "crawl4ai": {
+      "discovered_count_by_case": {
+        "crawl": 10,
+        "javascript": 1,
+        "static": 1
+      },
+      "elapsed_ms_by_case": {
+        "crawl": 39145,
+        "javascript": 14800,
+        "static": 9041
+      },
+      "errors": {},
+      "js_expected_marker_found": true,
+      "rss_kb_by_case": {
+        "crawl": 155408,
+        "javascript": 150768,
+        "static": 150336
+      },
+      "status_by_case": {
+        "crawl": "success",
+        "javascript": "success",
+        "static": "success"
+      }
+    },
+    "crawlee": {
+      "discovered_count_by_case": {
+        "crawl": 10,
+        "javascript": 1,
+        "static": 1
+      },
+      "elapsed_ms_by_case": {
+        "crawl": 13786,
+        "javascript": 14375,
+        "static": 4671
+      },
+      "errors": {},
+      "js_expected_marker_found": true,
+      "rss_kb_by_case": {
+        "crawl": 198864,
+        "javascript": 197408,
+        "static": 197120
+      },
+      "status_by_case": {
+        "crawl": "success",
+        "javascript": "success",
+        "static": "success"
+      }
+    },
+    "firecrawl": {
+      "discovered_count_by_case": {
+        "crawl": 0,
+        "javascript": 1,
+        "static": 1
+      },
+      "elapsed_ms_by_case": {
+        "crawl": 58856,
+        "javascript": 28565,
+        "static": 14700
+      },
+      "errors": {
+        "crawl": "TimeoutError: Firecrawl crawl 01a2b685-2658-7449-bac5-0b8d3588a26b exceeded 45.0 seconds"
+      },
+      "js_expected_marker_found": true,
+      "rss_kb_by_case": {
+        "crawl": 43728,
+        "javascript": 42768,
+        "static": 42592
+      },
+      "status_by_case": {
+        "crawl": "error",
+        "javascript": "success",
+        "static": "success"
+      }
+    },
+    "jina-reader": {
+      "discovered_count_by_case": {
+        "crawl": 0,
+        "javascript": 1,
+        "static": 1
+      },
+      "elapsed_ms_by_case": {
+        "crawl": 1345,
+        "javascript": 1016,
+        "static": 1212
+      },
+      "errors": {
+        "crawl": "recursive crawl is outside this reader baseline"
+      },
+      "js_expected_marker_found": false,
+      "rss_kb_by_case": {
+        "crawl": 43040,
+        "javascript": 42784,
+        "static": 42800
+      },
+      "status_by_case": {
+        "crawl": "unsupported",
+        "javascript": "success",
+        "static": "success"
+      }
+    },
+    "scrapy-trafilatura": {
+      "discovered_count_by_case": {
+        "crawl": 9,
+        "javascript": 1,
+        "static": 1
+      },
+      "elapsed_ms_by_case": {
+        "crawl": 20498,
+        "javascript": 5769,
+        "static": 3359
+      },
+      "errors": {},
+      "js_expected_marker_found": false,
+      "rss_kb_by_case": {
+        "crawl": 121488,
+        "javascript": 120096,
+        "static": 119488
+      },
+      "status_by_case": {
+        "crawl": "success",
+        "javascript": "success",
+        "static": "success"
+      }
+    }
+  },
+  "supply_chain": {
+    "candidate_packages": {
+      "crawl4ai": "0.9.7",
+      "crawlee": "1.11.9",
+      "playwright": "1.66.1",
+      "scrapy": "2.20.0",
+      "trafilatura": "2.4.0"
+    },
+    "chrome": "Google Chrome 159.0.8154.113",
+    "docker_server": "29.10.2",
+    "firecrawl_images": {
+      "api": "ghcr.io/firecrawl/firecrawl:2.10.30",
+      "nuq_postgres": "ghcr.io/firecrawl/nuq-postgres:latest",
+      "playwright_service": "ghcr.io/firecrawl/playwright-service:latest",
+      "rabbitmq": "docker.io/library/rabbitmq:4.4.2-alpine",
+      "redis": "docker.io/library/redis:8.12.2-alpine"
+    },
+    "firecrawl_source_tag": "v2.11.0",
+    "python": "Python 3.14.10",
+    "uv": "uv 0.14.0 (Homebrew 2026-12-17 aarch64-apple-darwin)"
+  }
+}
