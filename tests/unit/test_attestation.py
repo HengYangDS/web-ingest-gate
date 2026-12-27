@@ -98,3 +98,73 @@ class AttestationTests(unittest.TestCase):
             envelope = _resign(statement, issuer, payload_type=PAYLOAD_TYPE)
             with self.assertRaisesRegex(IntegrityError, "statement_subject_digest_mismatch"):
                 verify_envelope(envelope, issuer.public_key)
+
+    def test_an_attestation_without_a_subject_digest_is_refused(self):
+        from web_ingestion.attestation import PAYLOAD_TYPE, statement_for_receipt, verify_envelope
+        from web_ingestion.integrity import IntegrityError, load_or_create_issuer, sign_record
+
+        with tempfile.TemporaryDirectory() as directory:
+            issuer = load_or_create_issuer(Path(directory) / "issuer")
+            refusal = sign_record({"final_url": "https://example.com/", "stage": "robots"}, issuer)
+            statement = {
+                "_type": "https://in-toto.io/Statement/v1",
+                "subject": [{"name": "https://example.com/", "digest": {}}],
+                "predicateType": statement_for_receipt(_receipt(issuer))["predicateType"],
+                "predicate": refusal,
+            }
+            envelope = _resign(statement, issuer, payload_type=PAYLOAD_TYPE)
+            with self.assertRaisesRegex(IntegrityError, "statement_subject_digest_mismatch"):
+                verify_envelope(envelope, issuer.public_key)
+
+    def test_a_malformed_signature_reports_the_envelope_as_malformed(self):
+        from web_ingestion.attestation import envelope_for_receipt, verify_envelope
+        from web_ingestion.integrity import IntegrityError, load_or_create_issuer
+
+        with tempfile.TemporaryDirectory() as directory:
+            issuer = load_or_create_issuer(Path(directory) / "issuer")
+            envelope = envelope_for_receipt(_receipt(issuer), issuer)
+            envelope["signatures"][0]["sig"] = "not base64!"
+            with self.assertRaisesRegex(IntegrityError, "dsse_envelope_malformed"):
+                verify_envelope(envelope, issuer.public_key)
+
+    def test_unsupported_statement_and_predicate_types_are_refused(self):
+        from web_ingestion.attestation import (
+            PAYLOAD_TYPE,
+            STATEMENT_TYPE,
+            statement_for_receipt,
+            verify_envelope,
+        )
+        from web_ingestion.integrity import IntegrityError, load_or_create_issuer
+
+        with tempfile.TemporaryDirectory() as directory:
+            issuer = load_or_create_issuer(Path(directory) / "issuer")
+            receipt = _receipt(issuer)
+            statement = statement_for_receipt(receipt)
+            statement["_type"] = "https://in-toto.io/Statement/v0"
+            with self.assertRaisesRegex(IntegrityError, "statement_type_unsupported"):
+                verify_envelope(
+                    _resign(statement, issuer, payload_type=PAYLOAD_TYPE), issuer.public_key
+                )
+            statement = statement_for_receipt(receipt)
+            statement["predicateType"] = "https://example.com/other/v1"
+            with self.assertRaisesRegex(IntegrityError, "statement_predicate_type_unsupported"):
+                verify_envelope(
+                    _resign(statement, issuer, payload_type=PAYLOAD_TYPE), issuer.public_key
+                )
+
+    def test_a_foreign_keyid_signature_is_skipped_when_a_valid_one_follows(self):
+        from web_ingestion.attestation import envelope_for_receipt, verify_envelope
+        from web_ingestion.integrity import load_or_create_issuer
+
+        with tempfile.TemporaryDirectory() as directory:
+            issuer = load_or_create_issuer(Path(directory) / "issuer")
+            envelope = envelope_for_receipt(_receipt(issuer), issuer)
+            envelope["signatures"].insert(
+                0, {"keyid": "0" * 64, "sig": envelope["signatures"][0]["sig"]}
+            )
+            statement = verify_envelope(envelope, issuer.public_key)
+            self.assertEqual(statement["predicate"]["status"], "success")
+            envelope["signatures"] = [dict(envelope["signatures"][1], keyid=None)]
+            self.assertEqual(
+                verify_envelope(envelope, issuer.public_key)["_type"], statement["_type"]
+            )

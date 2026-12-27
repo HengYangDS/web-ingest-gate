@@ -42,7 +42,8 @@ dependency, so both are implemented without a new dependency.
    selected groups `Content-Signal:` holds comma-separated `name=value` pairs with values `yes`
    or `no`; unknown names and values are ignored, and the last occurrence of a name wins.
 3. **A refused signal is its own refusal stage.** The controller refuses with `content_signal`
-   (preflight) or `page_content_signal` (crawl page) before fetching the page, with reason
+   (preflight, before the page fetch) or `page_content_signal` (crawl page, before staging and
+   after the adapter returned the page), with reason
    `content_signal_disallow:<signal>`; the refusal schema's stage enum gains both. The staged
    receipt records `content_signal: {signal, value, decision}`; `robots_decision` stays the
    robots.txt result. `crawl_delay_seconds` and `robots_sha256` keep covering the same robots.txt

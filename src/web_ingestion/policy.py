@@ -173,7 +173,7 @@ def validate_redirect_chain(
     return latest
 
 
-CONTENT_SIGNAL_NAMES = frozenset({"search", "ai-input", "ai-train"})
+CONTENT_SIGNAL_NAMES = declarations.CONTENT_SIGNAL_NAMES
 CONTENT_SIGNAL_VALUES = frozenset({"yes", "no"})
 
 

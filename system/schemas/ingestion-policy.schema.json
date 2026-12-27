@@ -7,7 +7,22 @@
     "schema_version": { "type": "string", "const": "web-ingestion-policy-v1" },
     "scope": { "type": "string" },
     "network": { "type": "object" },
-    "robots": { "type": "object" },
+    "robots": {
+      "type": "object",
+      "required": ["user_agent", "content_signal"],
+      "properties": {
+        "user_agent": { "type": "string", "pattern": ".+" },
+        "content_signal": {
+          "type": "object",
+          "required": ["signal", "respect_no"],
+          "properties": {
+            "signal": { "type": "string", "enum": ["search", "ai-input", "ai-train"] },
+            "respect_no": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
     "content": { "type": "object" },
     "data_flow": { "type": "object" },
     "adapters": { "type": "object" }

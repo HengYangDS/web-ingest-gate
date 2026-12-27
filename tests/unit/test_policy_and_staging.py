@@ -152,6 +152,48 @@ CONTENT-SIGNAL: Search=YES, AI-Input=NO, ai-train=maybe, unknown=no
         self.assertEqual(decision.content_signal_value, "no")
         self.assertTrue(decision.content_signal_allowed)
 
+    def test_a_specific_group_without_content_signal_does_not_inherit_the_wildcard_no(self):
+        from web_ingestion.policy import evaluate_robots
+
+        robots = """\
+User-agent: *
+Content-Signal: ai-input=no
+
+User-agent: WebIngestGate
+Disallow: /private
+"""
+        decision = evaluate_robots(robots, "https://example.com/article")
+
+        self.assertEqual(decision.content_signal_value, "unspecified")
+        self.assertTrue(decision.content_signal_allowed)
+
+    def test_another_signal_refused_leaves_ai_input_unspecified(self):
+        from web_ingestion.policy import evaluate_robots
+
+        robots = "User-agent: *\nContent-Signal: search=no\n"
+        decision = evaluate_robots(robots, "https://example.com/article")
+
+        self.assertEqual(decision.content_signal_value, "unspecified")
+        self.assertTrue(decision.content_signal_allowed)
+
+    def test_a_mis_declared_content_signal_is_refused(self):
+        from unittest import mock
+
+        from web_ingestion.declarations import DeclarationError
+        from web_ingestion.policy import evaluate_robots
+
+        with mock.patch(
+            "web_ingestion.declarations.ingestion_policy",
+            return_value={
+                "robots": {
+                    "user_agent": "WebIngestGate/1.0",
+                    "content_signal": {"signal": "ai-inputs", "respect_no": True},
+                }
+            },
+        ):
+            with self.assertRaisesRegex(DeclarationError, "unknown content_signal signal"):
+                evaluate_robots("User-agent: *\n", "https://example.com/")
+
     def test_default_user_agent_comes_from_the_policy_declaration(self):
         from web_ingestion import declarations
         from web_ingestion.policy import evaluate_robots
@@ -270,6 +312,18 @@ class StagingPromotionTests(unittest.TestCase):
             verify_record(record, public_key)
             self.assertEqual(record["stage"], "allowlist")
             self.assertNotIn("content", record)
+
+    def test_a_receipt_with_a_refused_content_signal_is_not_staged(self):
+        from web_ingestion.schema import SchemaValidationError
+        from web_ingestion.staging import StageStore
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = StageStore(Path(directory))
+            record = _staged_record(
+                content_signal={"signal": "ai-input", "value": "no", "decision": "refused"}
+            )
+            with self.assertRaises(SchemaValidationError):
+                store.stage(record)
 
     def test_promotion_refuses_a_receipt_from_another_policy_version(self):
         from web_ingestion.policy import PromotionError

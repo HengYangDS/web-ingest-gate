@@ -240,10 +240,36 @@ class RefusalReceiptTests(unittest.TestCase):
             with self.assertRaisesRegex(IngestionError, "content_signal_disallow:ai-input"):
                 controller.ingest(self._request(), stage_root=root)
             refusals = self._refusals(root)
+        from web_ingestion.schema import validate_named
+
+        self.assertEqual(validate_named(refusals[0], "refusal-receipt"), [])
         self.assertEqual(client.calls, [("robots", "https://example.com/")])
         self.assertEqual(refusals[0]["stage"], "content_signal")
         self.assertEqual(refusals[0]["reason"], "content_signal_disallow:ai-input")
         self.assertEqual(len(refusals[0]["signature"]), 128)
+
+    def test_robots_disallow_takes_precedence_over_a_refused_content_signal(self):
+        from web_ingestion import IngestionError
+        from web_ingestion.policy import RobotsDecision
+        from web_ingestion.schema import validate_named
+
+        class BothRefused(_FakeHttpClient):
+            def __init__(self):
+                super().__init__()
+                self.robots = RobotsDecision(
+                    False, "robots_disallow", None, "c" * 64, "ai-input", "no", False
+                )
+
+        client = BothRefused()
+        controller = self._controller(http_client=client)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(IngestionError, "robots_disallow"):
+                controller.ingest(self._request(), stage_root=root)
+            refusals = self._refusals(root)
+        self.assertEqual(refusals[0]["stage"], "robots")
+        self.assertEqual(refusals[0]["reason"], "robots_disallow")
+        self.assertEqual(validate_named(refusals[0], "refusal-receipt"), [])
 
     def test_unapproved_content_type_fails_closed_with_a_refusal(self):
         from web_ingestion import IngestionController, IngestionError

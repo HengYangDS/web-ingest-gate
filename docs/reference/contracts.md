@@ -22,10 +22,11 @@ hop validated; media type. Robots is decided before the page is fetched, and the
 the decision, its reason, the SHA-256 of the robots.txt bytes and the crawl delay. The gate reads
 `Content-Signal` (search, ai-input, ai-train; yes or no) from the robots.txt group that applies to
 its user agent, specific groups before `*`; `ingestion-policy.json` declares the signal it answers
-to (`ai-input`) and that a `no` refuses (`respect_no`). A refused signal writes a refusal receipt
-under `content_signal` or `page_content_signal` before the page is fetched, and every staged receipt
-records `content_signal` with the signal name, the value (`yes`, `no` or `unspecified`) and the
-decision. Browser and crawl requests are admitted page by page:
+to (`ai-input`) and that a `no` refuses (`respect_no`). A refused signal at preflight writes a refusal receipt
+under `content_signal` before the page is fetched; a crawl page's refused signal writes
+`page_content_signal` before that page is staged, after the adapter has fetched it. Every staged
+receipt records `content_signal` with the signal name, the value (`yes`, `no` or `unspecified`) and
+the decision (`allowed`). Browser and crawl requests are admitted page by page:
 each page returned by the adapter is validated for target and robots on its own URL, an admitted
 page is staged as its own receipt with `page_index` and `pages_discovered`, and a denied page
 writes a refusal receipt. Extracted page content is recorded as `text/markdown`; `application/pdf`

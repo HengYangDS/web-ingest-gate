@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import re
 from typing import Any
 
 from cryptography.exceptions import InvalidSignature
@@ -90,9 +91,10 @@ def verify_envelope(envelope: object, public_key: Ed25519PublicKey) -> dict[str,
             raise IntegrityError("dsse_envelope_malformed")
         if entry.get("keyid") not in (None, expected_key):
             continue
+        signature = _decode(entry["sig"], "dsse_envelope_malformed")
         try:
-            public_key.verify(_decode(entry["sig"], "dsse_envelope_malformed"), pae)
-        except InvalidSignature, ValueError:
+            public_key.verify(signature, pae)
+        except InvalidSignature:
             continue
         verified = True
         break
@@ -111,8 +113,19 @@ def verify_envelope(envelope: object, public_key: Ed25519PublicKey) -> dict[str,
     if not isinstance(subjects, list) or len(subjects) != 1 or not isinstance(predicate, dict):
         raise IntegrityError("statement_malformed")
     subject = subjects[0]
-    digest = subject.get("digest") if isinstance(subject, dict) else None
-    if not isinstance(digest, dict) or digest.get("sha256") != predicate.get("content_sha256"):
+    if not isinstance(subject, dict):
+        raise IntegrityError("statement_malformed")
+    digest = subject.get("digest")
+    name = subject.get("name")
+    expected = predicate.get("content_sha256")
+    if (
+        not isinstance(name, str)
+        or not name
+        or not isinstance(expected, str)
+        or re.fullmatch(r"[0-9a-f]{64}", expected) is None
+        or not isinstance(digest, dict)
+        or digest.get("sha256") != expected
+    ):
         raise IntegrityError("statement_subject_digest_mismatch")
     verify_record(predicate, public_key)
     return statement

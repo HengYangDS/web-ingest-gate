@@ -107,7 +107,7 @@
         },
         "decision": {
           "type": "string",
-          "enum": ["allowed", "refused"]
+          "const": "allowed"
         }
       },
       "additionalProperties": false

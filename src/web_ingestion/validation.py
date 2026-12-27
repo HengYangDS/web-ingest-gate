@@ -108,9 +108,14 @@ def assert_receipt(path: Path, *, route: str, status: str, discovered: int) -> d
         record.get("route") == route and record.get("status") == status,
         f"receipt route/status mismatch: {record.get('route')}/{record.get('status')}",
     )
+    content_signal = record.get("content_signal")
     _require(
         record.get("policy_decision") == "admitted" and record.get("robots_decision") == "allowed",
         "receipt was not policy/robots admitted",
+    )
+    _require(
+        isinstance(content_signal, dict) and content_signal.get("decision") == "allowed",
+        "receipt was not content-signal admitted",
     )
     _require(
         record.get("dedupe_decision") == ("duplicate" if status == "duplicate" else "unique"),

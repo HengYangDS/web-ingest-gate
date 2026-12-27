@@ -51,6 +51,31 @@ class SchemaContractTests(unittest.TestCase):
         errors = validate_named(invalid, "stage-receipt")
         self.assertTrue(any("content_signal" in error for error in errors), errors)
 
+    def test_stage_schema_rejects_a_refused_content_signal_decision(self):
+        from web_ingestion.schema import validate_named
+
+        invalid = copy.deepcopy(self.stage_receipt())
+        invalid["content_signal"]["decision"] = "refused"
+        errors = validate_named(invalid, "stage-receipt")
+        self.assertTrue(any("constant" in error for error in errors), errors)
+
+    def test_refusal_schema_accepts_the_content_signal_stages(self):
+        from web_ingestion.schema import validate_named
+
+        base = {
+            "refusal_id": "a" * 24,
+            "requested_url_sha256": "b" * 64,
+            "purpose": "test schema validation",
+            "mode": "static",
+            "reason": "content_signal_disallow:ai-input",
+            "decided_at": "2026-12-28T00:00:00+00:00",
+            "policy_version": "c" * 64,
+            "issuer_key_id": "d" * 64,
+            "signature": "e" * 128,
+        }
+        for stage in ("content_signal", "page_content_signal"):
+            self.assertEqual(validate_named({**base, "stage": stage}, "refusal-receipt"), [])
+
     def test_stage_schema_rejects_unknown_top_level_fields(self):
         from web_ingestion.schema import validate_named
 

@@ -47,11 +47,20 @@ def user_agent() -> str:
     return str(ingestion_policy()["robots"]["user_agent"])
 
 
+CONTENT_SIGNAL_NAMES = frozenset({"search", "ai-input", "ai-train"})
+
+
 def content_signal() -> dict[str, Any]:
     declaration = ingestion_policy()["robots"].get("content_signal")
     if not isinstance(declaration, dict):
         raise DeclarationError("ingestion policy declares no content_signal policy")
-    return {"signal": str(declaration["signal"]), "respect_no": bool(declaration["respect_no"])}
+    signal = declaration.get("signal")
+    respect_no = declaration.get("respect_no")
+    if not isinstance(signal, str) or signal not in CONTENT_SIGNAL_NAMES:
+        raise DeclarationError(f"unknown content_signal signal: {signal!r}")
+    if not isinstance(respect_no, bool):
+        raise DeclarationError("content_signal respect_no must be a boolean")
+    return {"signal": signal, "respect_no": respect_no}
 
 
 def allowed_media_types() -> frozenset[str]:

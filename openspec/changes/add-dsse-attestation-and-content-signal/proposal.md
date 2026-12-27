@@ -13,8 +13,9 @@ becomes an admission decision recorded in the receipt instead of an ignored robo
 - `robots.txt` evaluation reads the `Content-Signal` directive (search, ai-input, ai-train, values
   yes/no) with robots.txt group precedence. `ingestion-policy.json` declares which signal applies to
   this gate (`ai-input`) and whether a `no` refuses admission. A refused signal writes a refusal
-  receipt under stage `content_signal` (or `page_content_signal` for a crawl page) and no page is
-  fetched. Every staged receipt carries the evaluated `content_signal` object.
+  receipt under stage `content_signal` (or `page_content_signal` for a crawl page, which is not
+  staged) and a preflight refusal fetches no page. Every staged receipt carries the evaluated
+  `content_signal` object.
 - A new offline `web-ingest attest-receipt` maps one signed receipt to an in-toto Statement v1
   wrapped in a DSSE envelope, signed with the stage-root issuer key over the DSSE
   pre-authentication encoding. `web-ingest verify-attestation` verifies the envelope and the

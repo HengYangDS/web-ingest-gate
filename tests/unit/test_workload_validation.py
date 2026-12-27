@@ -139,6 +139,7 @@ class ReceiptAssertionTests(unittest.TestCase):
             "status": "success",
             "policy_decision": "admitted",
             "robots_decision": "allowed",
+            "content_signal": {"signal": "ai-input", "value": "yes", "decision": "allowed"},
             "dedupe_decision": "unique",
             "quality": {"discovered_count": 1},
             "content_sha256": "0" * 64,
