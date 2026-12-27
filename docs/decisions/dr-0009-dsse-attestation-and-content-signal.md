@@ -24,8 +24,8 @@ Content Signals Policy as a policy input. DR-0008 deferred both until a named co
 
 - A signed receipt maps on demand to an in-toto Statement v1 (one subject named by `final_url` with
   the `content_sha256` digest, the receipt as predicate) wrapped in a DSSE envelope signed by the
-  stage-root issuer key over the DSSE pre-authentication encoding. `web-ingest attest-receipt`
-  derives the envelope; `web-ingest verify-attestation` verifies it offline. The canonical receipt
+  stage-root issuer key over the DSSE pre-authentication encoding. The attest-receipt command
+  derives the envelope; the verify-attestation command verifies it offline. The canonical receipt
   remains the stored record; the envelope is not persisted beside it.
 - `ingestion-policy.json` declares the signal this gate answers to (`ai-input`) and that a `no`
   refuses admission (`respect_no: true`). The robots evaluation reads the `Content-Signal`
@@ -35,6 +35,18 @@ Content Signals Policy as a policy input. DR-0008 deferred both until a named co
 
 This replaces only the deferral of those two items in DR-0008; the consumer-conditional status and
 the review of 2027-03-26 stay in force.
+
+## Alternatives Rejected
+
+- **Persist a DSSE envelope beside every staged receipt:** rejected; a second stored copy of the
+  same facts would become a parallel authority and go stale when the mapping changes. Derivation on
+  demand keeps the signed receipt the only stored record.
+- **Record Content-Signal as receipt metadata without refusing:** rejected; a declared `no` would be
+  recorded but not respected, so the policy input would not change admission. A site that prefers
+  advisory signals can set `respect_no` to false in the declaration.
+- **Add a DSSE signer library or a Sigstore bundle:** rejected for now; the encoding and envelope
+  are small, `cryptography` is already the runtime dependency, and key distribution and external
+  anchors stay out of scope as DR-0007 records.
 
 ## Consequences and Boundary
 
