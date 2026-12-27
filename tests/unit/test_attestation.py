@@ -130,7 +130,6 @@ class AttestationTests(unittest.TestCase):
     def test_unsupported_statement_and_predicate_types_are_refused(self):
         from web_ingestion.attestation import (
             PAYLOAD_TYPE,
-            STATEMENT_TYPE,
             statement_for_receipt,
             verify_envelope,
         )
