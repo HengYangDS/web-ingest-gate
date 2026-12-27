@@ -26,7 +26,7 @@ reviewed runtime-validation evidence format.
   compares purpose exactly.
 - Change `load_workloads` to require `WORKLOAD_IDS` is a subset of the declaration's ids, raise
   `authorized workload set drifted` when one of the reviewed ids is missing, and return only the
-  reviewed entries in a stable order. The evidence record's `authorized_workloads` therefore keeps
+  reviewed entries in declaration order. The evidence record's `authorized_workloads` therefore keeps
   describing the reviewed validation set.
 - Document the boundary in `docs/reference/runtime-validation.md`.
 

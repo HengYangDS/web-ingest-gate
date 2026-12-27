@@ -179,6 +179,18 @@ class ReceiptAssertionTests(unittest.TestCase):
             path.write_text(json.dumps(document), encoding="utf-8")
             loaded = validation.load_workloads(path)
         self.assertEqual(set(loaded), set(validation.WORKLOAD_IDS))
+        declared = {item["id"]: item for item in document["workloads"]}
+        for workload_id in validation.WORKLOAD_IDS:
+            self.assertEqual(loaded[workload_id], declared[workload_id])
+
+    def test_the_consumer_workload_matches_a_request_with_its_declared_fields(self):
+        from web_ingestion import declarations
+        from web_ingestion.controller import match_workload
+
+        workloads = declarations.authorized_workloads()
+        self.assertIn("recruitment-spark-releases", workloads)
+        request = validation.request_for(workloads["recruitment-spark-releases"])
+        self.assertEqual(match_workload(request, workloads), "recruitment-spark-releases")
 
 
 class LoopbackProbeTests(unittest.TestCase):
