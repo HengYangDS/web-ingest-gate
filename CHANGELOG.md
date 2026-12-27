@@ -23,6 +23,8 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Changed
 
+- The ETHOS pin moves to 0.3.0-beta.2 (`rebind-ethos-0-3-0-beta-2`), bringing the pre-push hook
+  fix and the transform repair; the runtime rebinds to 0.3.0-beta.2.
 - Admission decisions in receipts are real: `ingest` matches the request against
   `system/policies/authorized-workloads.json` and records `workload_id`; `ingestion-policy.json`
   and `routing.json` are read at runtime and receipts record `policy_version`; robots.txt is
