@@ -1,0 +1,217 @@
+{
+  "authorized_workloads": [
+    {
+      "id": "static-example-domain",
+      "max_pages": 1,
+      "mode": "static",
+      "purpose": "verify controlled static HTML extraction",
+      "url": "https://example.com/"
+    },
+    {
+      "id": "browser-quotes-js",
+      "max_pages": 1,
+      "mode": "browser",
+      "purpose": "verify controlled browser-rendered public page extraction",
+      "url": "https://quotes.toscrape.com/js/"
+    },
+    {
+      "id": "crawl-quotes",
+      "max_pages": 10,
+      "mode": "crawl",
+      "purpose": "verify bounded public crawl routing and cleanup",
+      "url": "https://quotes.toscrape.com/"
+    }
+  ],
+  "cleanup": {
+    "containers": 0,
+    "networks": 0,
+    "published_listener": 0,
+    "volumes": 0
+  },
+  "declarations": {
+    "system/policies/authorized-workloads.json": "2820c57fdf99a3b99eaabcf35fb0dab53c8108ec422080df4f1111e80f990ea1",
+    "system/policies/ingestion-policy.json": "6ab4bc0aad3b449d77fc6278856df8d236ed22fe187739c94b7b178bda3ad403",
+    "system/projections/firecrawl-isolated-compose.yaml": "b71e775c9dd371324663dc9e3441d40ef2e2d4364e7a719187a2ec4e251a8a53",
+    "system/projections/routing.json": "be753bf63146cb81a2ebdf4059c94c07ed0fdc1237a060dd1b4da92168f434c1",
+    "system/supply-chain/firecrawl-provenance.json": "b619c7d57749604584be4cce929591623cd71f8f8b54f58f69304166afd48d18"
+  },
+  "executed_at": "2026-12-27T04:44:08.143943+00:00",
+  "images": {
+    "api": "ghcr.io/firecrawl/firecrawl@sha256:66deea195d7d67cfdd1cdcb3dfdd7f330a68d3ef6f77d3e84490f5e5a89ffa94",
+    "nuq_postgres": "ghcr.io/firecrawl/nuq-postgres@sha256:ee30cebf9afb6648f5406ac3e7505e21be30fd2f11c2067bd98a53e7542ecbac",
+    "playwright_service": "ghcr.io/firecrawl/playwright-service@sha256:3f21958ad289a7c7ed7d1f2598847a37582d723559e4efb7069d1754ac009852",
+    "rabbitmq": "docker.io/library/rabbitmq@sha256:7238c0fb55d0f18f338b675113e8d09222a2bf9749cd3bccc74e88a8fae99151",
+    "redis": "docker.io/library/redis@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2"
+  },
+  "isolation": {
+    "in_run_rejection": "blocked_ip:127.0.0.1",
+    "published_ports": [
+      "127.0.0.1:13002"
+    ],
+    "service_loopback_scrape": {
+      "rejected": true,
+      "status_code": 400,
+      "target": "loopback"
+    }
+  },
+  "limits": [
+    "body_html_markdown_and_raw_response_not_persisted",
+    "rag_bridge_sink_is_null",
+    "firecrawl_is_on_demand_and_loopback_only",
+    "no_mcp_default_agent_hermes_or_open_webui_integration"
+  ],
+  "promotion": {
+    "content_sha256": "0a080719be9fbb82a86a45b80dc8c2a430fbe17dc93d23758debac092864d00f",
+    "promotion_state": "promoted",
+    "purpose": "verify controlled static HTML extraction",
+    "route": "trafilatura",
+    "source_url": "https://example.com/"
+  },
+  "rag_bridge": {
+    "bridge_state": "prepared",
+    "content_sha256": "0a080719be9fbb82a86a45b80dc8c2a430fbe17dc93d23758debac092864d00f",
+    "purpose": "verify controlled static HTML extraction",
+    "sink": null,
+    "source_url": "https://example.com/"
+  },
+  "receipts": {
+    "browser": {
+      "budget": {
+        "max_pages": 1,
+        "timeout_seconds": 45.0
+      },
+      "content_sha256": "3b909d2a7c59e21a8dc3fc09142fcad7e10cbaec12daf85e4a26a8efd7e5d04a",
+      "content_type": "text/markdown",
+      "crawl_delay_seconds": 0.0,
+      "dedupe_decision": "unique",
+      "final_url": "https://quotes.toscrape.com/js/",
+      "page_index": 0,
+      "policy_decision": "admitted",
+      "policy_reason": "authorized_workload:browser-quotes-js",
+      "policy_version": "3657a28dd04e9806c1cca3bd36214263727f5b5acb6266f498f47e45e192948f",
+      "promotion_state": "staged",
+      "purpose": "verify controlled browser-rendered public page extraction",
+      "quality": {
+        "characters": 1574,
+        "discovered_count": 1,
+        "title_present": true
+      },
+      "redirect_chain": [
+        "https://quotes.toscrape.com/js/"
+      ],
+      "request_id": "f17f18f2c371c4bfd2dc82fb",
+      "requested_url": "https://quotes.toscrape.com/js/",
+      "robots_decision": "allowed",
+      "robots_reason": "robots_allowed",
+      "robots_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "route": "firecrawl",
+      "source_url": "https://quotes.toscrape.com/js/",
+      "status": "success",
+      "workload_id": "browser-quotes-js"
+    },
+    "crawl": {
+      "budget": {
+        "max_pages": 10,
+        "timeout_seconds": 120.0
+      },
+      "content_sha256": "a1a6cc5b9ccb4ef93e472a3ace015d7d1837fab5c309ea6af765dda966e71072",
+      "content_type": "text/markdown",
+      "crawl_delay_seconds": 0.0,
+      "dedupe_decision": "unique",
+      "final_url": "https://quotes.toscrape.com/",
+      "page_index": 0,
+      "policy_decision": "admitted",
+      "policy_reason": "authorized_workload:crawl-quotes",
+      "policy_version": "3657a28dd04e9806c1cca3bd36214263727f5b5acb6266f498f47e45e192948f",
+      "promotion_state": "staged",
+      "purpose": "verify bounded public crawl routing and cleanup",
+      "quality": {
+        "characters": 4318,
+        "discovered_count": 10,
+        "title_present": true
+      },
+      "redirect_chain": [
+        "https://quotes.toscrape.com/"
+      ],
+      "request_id": "79ee7ab49111709df12e21d8",
+      "requested_url": "https://quotes.toscrape.com/",
+      "robots_decision": "allowed",
+      "robots_reason": "robots_allowed",
+      "robots_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "route": "firecrawl",
+      "source_url": "https://quotes.toscrape.com/",
+      "status": "success",
+      "workload_id": "crawl-quotes"
+    },
+    "duplicate_static": {
+      "budget": {
+        "max_pages": 1,
+        "timeout_seconds": 45.0
+      },
+      "content_sha256": "0a080719be9fbb82a86a45b80dc8c2a430fbe17dc93d23758debac092864d00f",
+      "content_type": "text/html; charset=utf-8",
+      "crawl_delay_seconds": 0.0,
+      "dedupe_decision": "duplicate",
+      "final_url": "https://example.com/",
+      "page_index": 0,
+      "policy_decision": "admitted",
+      "policy_reason": "authorized_workload:static-example-domain",
+      "policy_version": "3657a28dd04e9806c1cca3bd36214263727f5b5acb6266f498f47e45e192948f",
+      "promotion_state": "staged",
+      "purpose": "verify controlled static HTML extraction",
+      "quality": {
+        "characters": 156,
+        "discovered_count": 1,
+        "title_present": false
+      },
+      "redirect_chain": [
+        "https://example.com/"
+      ],
+      "request_id": "0a15762840e17581c402876e",
+      "requested_url": "https://example.com/",
+      "robots_decision": "allowed",
+      "robots_reason": "robots_allowed",
+      "robots_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "route": "trafilatura",
+      "source_url": "https://example.com/",
+      "status": "duplicate",
+      "workload_id": "static-example-domain"
+    },
+    "static": {
+      "budget": {
+        "max_pages": 1,
+        "timeout_seconds": 45.0
+      },
+      "content_sha256": "0a080719be9fbb82a86a45b80dc8c2a430fbe17dc93d23758debac092864d00f",
+      "content_type": "text/html; charset=utf-8",
+      "crawl_delay_seconds": 0.0,
+      "dedupe_decision": "unique",
+      "final_url": "https://example.com/",
+      "page_index": 0,
+      "policy_decision": "admitted",
+      "policy_reason": "authorized_workload:static-example-domain",
+      "policy_version": "3657a28dd04e9806c1cca3bd36214263727f5b5acb6266f498f47e45e192948f",
+      "promotion_state": "staged",
+      "purpose": "verify controlled static HTML extraction",
+      "quality": {
+        "characters": 156,
+        "discovered_count": 1,
+        "title_present": false
+      },
+      "redirect_chain": [
+        "https://example.com/"
+      ],
+      "request_id": "bbd8d4d7b38f81a08e96d61f",
+      "requested_url": "https://example.com/",
+      "robots_decision": "allowed",
+      "robots_reason": "robots_allowed",
+      "robots_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "route": "trafilatura",
+      "source_url": "https://example.com/",
+      "status": "success",
+      "workload_id": "static-example-domain"
+    }
+  },
+  "schema": "web-ingest-gate-runtime-validation-v3",
+  "status": "passed"
+}
