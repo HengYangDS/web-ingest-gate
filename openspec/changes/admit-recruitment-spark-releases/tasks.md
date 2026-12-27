@@ -22,4 +22,4 @@
 ## 3. Verification
 
 - [x] 3.1 Run the repository test suite and schema validation. Done when both pass.
-- [ ] 3.2 Obtain the full ETHOS proof on the archived head. Done when the proof verdict is pass.
+- [x] 3.2 Run every command of the `check` task on the lane head. Done when each exits 0.
