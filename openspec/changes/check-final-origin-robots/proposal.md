@@ -10,15 +10,12 @@ robots.txt disallows everything (admitted).
 
 ## What Changes
 
-- After the page fetch, when the final URL's origin differs from the requested origin,
-  `preflight` fetches and evaluates the final origin's robots.txt (with `Content-Signal`) and
-  refuses under `robots` or `content_signal` if it denies; the admitted receipt records that
-  final robots decision, its digest and the crawl delay instead of the requested origin's.
-- A robots or content-signal refusal at the final URL adds the `final_robots` and
-  `final_content_signal` refusal stages, with the final URL recorded as `page_url`; a robots
-  fetch failure at the final URL is refused under `final_robots`.
-- The final-URL robots check runs before the media-type check, and also applies to a same-origin
-  redirect to a different path and to a scheme change.
+- After the page fetch, when the final URL differs from the requested URL after canonicalization
+  (another origin, scheme or path), `preflight` fetches and evaluates robots.txt for the final
+  URL (with `Content-Signal`) before the media-type check. A fetch failure or a disallowed result
+  refuses under `final_robots`, a refused signal under `final_content_signal`, with the final
+  URL recorded as `page_url`; the admitted receipt records that final robots decision, its
+  digest, the crawl delay and the content signal instead of the requested URL's.
 - The TDM file of the final origin is already fetched after a cross-origin redirect.
   No receipt field or schema shape changes beyond the two new refusal stage names.
 

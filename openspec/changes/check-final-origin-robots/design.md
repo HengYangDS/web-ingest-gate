@@ -44,7 +44,8 @@ decision.
 ## Risks / Trade-offs
 
 - [A redirect to another path on the same origin evaluates the path the first evaluation did
-  not] → the same robots.txt is read again for the final URL; the decision uses the same file.
+  not] → robots.txt is read again for the final URL (the same origin for a path change, the
+  other origin's file for a cross-origin or scheme change).
 - [The final robots fetch failure refuses under `final_robots`] → the stage names the final URL
   the decision belongs to; the reason is the same `robots_unavailable:...` the first robots
   fetch uses.

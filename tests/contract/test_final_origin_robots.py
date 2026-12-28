@@ -101,6 +101,7 @@ class FinalOriginRobotsTests(unittest.TestCase):
                     self._request(), stage_root=root
                 )
             refusals = self._refusals(root)
+        self.assertEqual(validate_named(refusals[0], "refusal-receipt"), [])
         self.assertEqual(refusals[0]["stage"], "final_content_signal")
         self.assertEqual(refusals[0]["reason"], "content_signal_disallow:ai-input")
 
@@ -264,7 +265,7 @@ class FinalOriginRobotsTests(unittest.TestCase):
         self.assertEqual(refusals[0]["stage"], "final_robots")
         self.assertNotIn("10.0.0.7", json.dumps(refusals))
 
-    def test_same_origin_redirect_fetches_robots_once(self):
+    def test_same_origin_path_redirect_evaluates_the_final_path(self):
         calls = []
 
         def transport(url, *, timeout_seconds, max_bytes):
@@ -285,9 +286,32 @@ class FinalOriginRobotsTests(unittest.TestCase):
             outcome = self._controller(transport).ingest(
                 self._request(), stage_root=Path(directory)
             )
-        # The final path is re-evaluated against the same robots file for its own path.
-        self.assertGreaterEqual(calls.count("https://example.com/robots.txt"), 1)
+        # The final path is evaluated against the same robots file for its own path.
+        self.assertEqual(calls.count("https://example.com/robots.txt"), 2)
         self.assertIsNotNone(outcome.stage_receipt)
+
+    def test_unchanged_canonical_final_url_does_not_fetch_robots_twice(self):
+        calls = []
+
+        def transport(url, *, timeout_seconds, max_bytes):
+            calls.append(url)
+            if url.endswith("/robots.txt"):
+                return RawHttpResponse(
+                    url, 200, {"content-type": "text/plain"}, b"User-agent: *\nDisallow:\n"
+                )
+            if url.endswith("/.well-known/tdmrep.json"):
+                return RawHttpResponse(url, 404, {}, b"")
+            return RawHttpResponse(
+                url, 200, {"content-type": "text/html"}, b"<html><body>same</body></html>"
+            )
+
+        with tempfile.TemporaryDirectory() as directory:
+            outcome = self._controller(transport).ingest(
+                self._request(), stage_root=Path(directory)
+            )
+            staged = outcome.stage_receipt.exists()
+        self.assertEqual(calls.count("https://example.com/robots.txt"), 1)
+        self.assertTrue(staged)
 
 
 if __name__ == "__main__":
