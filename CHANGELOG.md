@@ -42,6 +42,9 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Changed
 
+- Response header names are read case-insensitively for redirect `Location`, the `Content-Type`
+  media-type check, the static receipt's `content_type` and the TDM HTML meta check; a server
+  sending `location:` or `content-type:` in lower case is no longer refused or ignored.
 - A network or transport failure during the robots, TDM or page fetch is a refusal under
   `robots`, `tdm` or `transport` with reason `network_error:<ExceptionType>` (wrapped as
   `robots_unavailable:...` or `tdm_unavailable:...`); previously a bare `OSError` escaped and

@@ -11,6 +11,7 @@ from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
 from . import declarations
+from .contracts import header_value
 from .policy import canonicalize_url
 
 
@@ -86,11 +87,11 @@ def _tdm_file_value(tdm_text: str, path: str) -> str | None:
 
 
 def _tdm_header_value(headers: Mapping[str, str]) -> str | None:
-    for key, raw in headers.items():
-        if key.lower() == "tdm-reservation":
-            value = str(raw).strip()
-            return value if value in {"0", "1"} else None
-    return None
+    raw = header_value(headers, "tdm-reservation")
+    if raw is None:
+        return None
+    value = str(raw).strip()
+    return value if value in {"0", "1"} else None
 
 
 class _TdmMetaParser(HTMLParser):
@@ -165,7 +166,7 @@ def final_tdm_decision(client, request_url, target, source, timeout_seconds) -> 
         final_url,
         headers=target.hop_headers or (target.headers,),
         html=target.body.decode("utf-8", errors="replace"),
-        content_type=target.headers.get("Content-Type"),
+        content_type=header_value(target.headers, "Content-Type"),
         source_digest=source.digest,
     )
 

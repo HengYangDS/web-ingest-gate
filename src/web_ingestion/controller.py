@@ -18,6 +18,7 @@ from .contracts import (
     IngestionError,
     IngestionOutcome,
     IngestionRequest,
+    header_value,
 )
 from .policy import (
     RobotsDecision,
@@ -292,7 +293,7 @@ class IngestionController:
                 workload_id=workload_id,
                 public_target=True,
             )
-        if not is_allowed_content_type(target.headers.get("Content-Type")):
+        if not is_allowed_content_type(header_value(target.headers, "Content-Type")):
             self._refuse(
                 stage_root,
                 request,
@@ -365,7 +366,7 @@ class IngestionController:
                 redirect_chain=target.redirect_chain,
                 robots=robots,
                 tdm=tdm,
-                content_type=target.headers["Content-Type"],
+                content_type=header_value(target.headers, "Content-Type") or "",
                 workload_id=workload_id,
                 discovered_count=1,
                 page_index=0,

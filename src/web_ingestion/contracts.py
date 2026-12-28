@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,6 +17,15 @@ MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 
 class IngestionError(ValueError):
     """A request was unsafe, out of policy, or unable to yield a receipt."""
+
+
+def header_value(headers: Mapping[str, str], name: str) -> str | None:
+    """Return the first response header value whose name matches case-insensitively."""
+    wanted = name.lower()
+    for key, value in headers.items():
+        if key.lower() == wanted:
+            return value
+    return None
 
 
 @dataclass(frozen=True)

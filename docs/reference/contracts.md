@@ -16,7 +16,9 @@ allowed schemes, allowed media types and the user agent, and `routing.json` owns
 per-mode page limits. Every receipt records `policy_version`, the SHA-256 digest of the three
 declarations.
 
-Admission runs in order: target validation; allowlist match; robots.txt fetch and evaluation for
+Response header names are matched case-insensitively: the gate reads `Location`, `Content-Type`
+and the TDM reservation header whatever the server's casing. Admission runs in order: target
+validation; allowlist match; robots.txt fetch and evaluation for
 the requested URL, including the `Content-Signal` directive; the TDM reservation file of the
 requested URL's origin; the page request with every redirect hop validated; media type; the TDM
 reservation header and HTML meta of the fetched response. Robots is decided before the page is

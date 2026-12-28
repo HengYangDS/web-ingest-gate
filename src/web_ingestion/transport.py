@@ -13,7 +13,7 @@ from urllib.parse import urljoin, urlsplit
 
 import certifi
 
-from .contracts import HttpFetch, IngestionError, RawHttpResponse
+from .contracts import HttpFetch, IngestionError, RawHttpResponse, header_value
 from .policy import TargetPolicy, evaluate_robots, ingestion_agent, validate_target
 from .tdm import TdmSource
 
@@ -82,7 +82,7 @@ class SafeHttpClient:
             if len(response.body) > max_bytes:
                 raise IngestionError("response_exceeds_byte_budget")
             if response.status_code in {301, 302, 303, 307, 308}:
-                location = response.headers.get("Location")
+                location = header_value(response.headers, "Location")
                 if not location:
                     raise IngestionError("redirect_without_location")
                 current = self._admit(urljoin(current, location))
