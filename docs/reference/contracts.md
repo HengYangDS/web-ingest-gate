@@ -64,9 +64,12 @@ bytes the static extractor read. Browser and crawl receipts omit it: their extra
 from the Firecrawl adapter's text, not from the preflight response bytes the controller held, so
 no raw digest names their source. `content_sha256` names the extracted content on every route.
 
-Every admission refusal (target, allowlist, robots, content signal, tdm, transport, content type,
-extraction, page budget, handler, page, page target, page robots, page content signal, page tdm)
-writes a signed, body-redacted refusal receipt
+A network or transport failure during the robots, TDM or page fetch is a refusal under `robots`,
+`tdm` or `transport` whose reason names only the exception type
+(`network_error:<ExceptionType>`, wrapped as `robots_unavailable:...` or `tdm_unavailable:...`);
+no address or transport message enters it. Every admission refusal (target, allowlist, robots,
+content signal, tdm, transport, content type, extraction, page budget, handler, page, page target,
+page robots, page content signal, page tdm) writes a signed, body-redacted refusal receipt
 under `<stage-root>/refusals/` before the request is refused. A refusal receipt always carries the
 SHA-256 of the requested URL and of the page URL; it carries the URL itself only when that target
 passed public-target validation, so credentials and private targets never appear in it. Refusal

@@ -96,6 +96,7 @@ class EthosAdopterBoundaryTests(unittest.TestCase):
                 "datetime",
                 "hashlib",
                 "html",
+                "http",
                 "importlib",
                 "ipaddress",
                 "json",

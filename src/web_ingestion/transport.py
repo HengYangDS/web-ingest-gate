@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import ssl
 import time
 import urllib.error
@@ -71,7 +72,12 @@ class SafeHttpClient:
             remaining = timeout_seconds - (time.monotonic() - started)
             if remaining <= 0:
                 raise IngestionError("request_timeout")
-            response = self.transport(current, timeout_seconds=remaining, max_bytes=max_bytes)
+            try:
+                response = self.transport(current, timeout_seconds=remaining, max_bytes=max_bytes)
+            except IngestionError:
+                raise
+            except (OSError, http.client.HTTPException) as exc:
+                raise IngestionError(f"network_error:{type(exc).__name__}") from exc
             hop_headers.append(response.headers)
             if len(response.body) > max_bytes:
                 raise IngestionError("response_exceeds_byte_budget")

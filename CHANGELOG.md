@@ -42,6 +42,10 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Changed
 
+- A network or transport failure during the robots, TDM or page fetch is a refusal under
+  `robots`, `tdm` or `transport` with reason `network_error:<ExceptionType>` (wrapped as
+  `robots_unavailable:...` or `tdm_unavailable:...`); previously a bare `OSError` escaped and
+  left no refusal receipt.
 - DR-0008 records the consumer-conditional status of the repository: it stays active and is
   reviewed on 2027-03-26 against the named-consumer condition, with no scheduled task.
 - The ETHOS pin moves to 0.3.0-beta.3 (`rebind-ethos-0-3-0-beta-3`), bringing the change-scope
