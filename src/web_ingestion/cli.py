@@ -83,6 +83,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     bridge.add_argument("--bridge-root", required=True, type=Path)
     bridge.add_argument("--receipt", required=True, type=Path)
+    bridge.add_argument("--public-key", required=True, type=Path)
     bridge.add_argument("--confirm", action="store_true")
     validate = subcommands.add_parser(
         "validate-workloads",
@@ -187,7 +188,9 @@ def _execute(args: argparse.Namespace) -> Result:
         )
     if args.command == "prepare-rag":
         manifest = RagBridge(args.bridge_root).prepare(
-            args.receipt, explicit_confirmation=args.confirm
+            args.receipt,
+            explicit_confirmation=args.confirm,
+            public_key=load_public_key(args.public_key),
         )
         return Result(
             command="prepare-rag",

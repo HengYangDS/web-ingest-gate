@@ -42,6 +42,10 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Changed
 
+- Bridge preparation and in-memory delivery verify the promoted receipt against a caller-supplied
+  public key (`prepare-rag --public-key PUBLIC_KEY_PEM`); previously a hand-written JSON with
+  `promotion_state: promoted` was accepted, and runtime validation now passes the stage root's
+  issuer public key.
 - Response header names are read case-insensitively for redirect `Location`, the `Content-Type`
   media-type check, the static receipt's `content_type` and the TDM HTML meta check; a server
   sending `location:` or `content-type:` in lower case is no longer refused or ignored.

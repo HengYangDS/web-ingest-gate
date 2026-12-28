@@ -29,6 +29,35 @@ class CliContractTests(unittest.TestCase):
         self.assertEqual(args.mode, "static")
         self.assertEqual(args.max_pages, 1)
 
+    def test_prepare_rag_requires_a_public_key(self):
+        from web_ingestion.cli import build_parser
+
+        parser = build_parser()
+        with self.assertRaises(SystemExit):
+            parser.parse_args(
+                [
+                    "prepare-rag",
+                    "--bridge-root",
+                    "/tmp/bridge",
+                    "--receipt",
+                    "/tmp/promoted.json",
+                    "--confirm",
+                ]
+            )
+        args = parser.parse_args(
+            [
+                "prepare-rag",
+                "--bridge-root",
+                "/tmp/bridge",
+                "--receipt",
+                "/tmp/promoted.json",
+                "--public-key",
+                "/tmp/ed25519.pub.pem",
+                "--confirm",
+            ]
+        )
+        self.assertEqual(str(args.public_key), "/tmp/ed25519.pub.pem")
+
     def test_validate_workloads_requires_an_explicit_evidence_path(self):
         from web_ingestion.cli import build_parser
 

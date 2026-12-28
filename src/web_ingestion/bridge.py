@@ -9,6 +9,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+from .integrity import IntegrityError, verify_record
 from .schema import require_valid_named
 
 
@@ -26,22 +29,28 @@ class RagBridge:
         self.manifest_dir = root / "rag-bridge"
 
     @staticmethod
-    def _load_promoted(receipt: Path) -> dict[str, Any]:
+    def _load_promoted(receipt: Path, public_key: Ed25519PublicKey) -> dict[str, Any]:
         try:
             record = json.loads(receipt.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             raise BridgeError(f"cannot read promotion receipt: {type(exc).__name__}") from exc
         if not isinstance(record, dict) or record.get("promotion_state") != "promoted":
             raise BridgeError("a promoted receipt is required")
+        try:
+            verify_record(record, public_key)
+        except IntegrityError as exc:
+            raise BridgeError(f"promoted receipt is not authentic: {exc}") from exc
         digest = record.get("content_sha256")
         if not isinstance(digest, str) or len(digest) != 64:
             raise BridgeError("promoted receipt has no valid content digest")
         return record
 
-    def prepare(self, receipt: Path, *, explicit_confirmation: bool) -> Path:
+    def prepare(
+        self, receipt: Path, *, explicit_confirmation: bool, public_key: Ed25519PublicKey
+    ) -> Path:
         if not explicit_confirmation:
             raise BridgeError("explicit confirmation is required for bridge preparation")
-        record = self._load_promoted(receipt)
+        record = self._load_promoted(receipt, public_key)
         manifest = {
             "bridge_state": "prepared",
             "prepared_at": utc_now(),
@@ -67,10 +76,11 @@ class RagBridge:
         *,
         sink: Callable[[dict[str, Any]], None],
         explicit_confirmation: bool,
+        public_key: Ed25519PublicKey,
     ) -> dict[str, Any]:
         if not explicit_confirmation:
             raise BridgeError("explicit confirmation is required for delivery")
-        record = self._load_promoted(receipt)
+        record = self._load_promoted(receipt, public_key)
         digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
         if digest != record["content_sha256"]:
             raise BridgeError("in-memory content digest does not match promoted receipt")

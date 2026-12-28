@@ -15,6 +15,7 @@ from .bridge import RagBridge
 from .contracts import ExtractedPage, IngestionError, IngestionRequest
 from .controller import IngestionController
 from .declarations import POLICY_PATH, ROUTING_PATH
+from .integrity import PUBLIC_NAME, load_public_key
 from .runtime import (
     COMPOSE_FILE,
     PROVENANCE_FILE,
@@ -216,7 +217,10 @@ def validate_authorized_workloads(evidence: Path) -> Path:
             ),
         }
         promoted_path = StageStore(stage).promote(static_receipt, explicit_confirmation=True)
-        bridge_path = RagBridge(bridge).prepare(promoted_path, explicit_confirmation=True)
+        public_key = load_public_key(stage / "issuer" / PUBLIC_NAME)
+        bridge_path = RagBridge(bridge).prepare(
+            promoted_path, explicit_confirmation=True, public_key=public_key
+        )
         for label, workload_id, discovered in (
             ("browser", "browser-quotes-js", 1),
             ("crawl", "crawl-quotes", 10),

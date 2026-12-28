@@ -88,7 +88,9 @@ the `content_sha256` digest, the signed receipt as predicate) in a DSSE envelope
 (`payloadType: application/vnd.in-toto+json`) signed by the same issuer key over the DSSE
 pre-authentication encoding, and `web-ingest verify-attestation` verifies the envelope, statement
 type, subject digest and embedded receipt offline against a public key file. Promotion verifies the signature, admission fields and `policy_version` before promoting and
-re-signs the promoted record. A duplicate can be staged for audit but cannot be promoted; promotion
+re-signs the promoted record. Bridge preparation and in-memory delivery verify the promoted
+receipt against a caller-supplied public key and refuse a missing, tampered or foreign
+signature. A duplicate can be staged for audit but cannot be promoted; promotion
 and bridge preparation require confirmation. Receipts make no legal or regulatory claim; losing the
 issuer key prevents verifying older receipts from that stage root.
 

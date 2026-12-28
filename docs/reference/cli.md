@@ -13,7 +13,7 @@ relations: {}
 web-ingest ingest --url URL --purpose TEXT --mode static|browser|crawl \
   --max-pages N --timeout-seconds N --stage-root ABSOLUTE_PATH [--json]
 web-ingest promote --stage-root ABSOLUTE_PATH --receipt RECEIPT --confirm [--json]
-web-ingest prepare-rag --bridge-root ABSOLUTE_PATH --receipt RECEIPT --confirm [--json]
+web-ingest prepare-rag --bridge-root ABSOLUTE_PATH --receipt RECEIPT --public-key PUBLIC_KEY_PEM --confirm [--json]
 web-ingest validate-workloads --evidence ABSOLUTE_PATH [--json]
 web-ingest verify-receipt --receipt RECEIPT --public-key PUBLIC_KEY_PEM [--json]
 web-ingest attest-receipt --stage-root ABSOLUTE_PATH --receipt RECEIPT --out ATTESTATION [--json]
@@ -22,8 +22,8 @@ web-ingest verify-attestation --attestation ATTESTATION --public-key PUBLIC_KEY_
 
 Static mode uses the in-memory Trafilatura adapter. Browser and crawl modes preflight before any
 container starts, then run one disposable, loopback-only Firecrawl topology under native Compose
-and remove it after the request. `prepare-rag` writes a `sink: null` bridge manifest; it never
-delivers content to a RAG sink. `validate-workloads` runs the reviewed workload set described in
+and remove it after the request. `prepare-rag` verifies the promoted receipt against `--public-key` and writes a `sink: null`
+bridge manifest; it never delivers content to a RAG sink. `validate-workloads` runs the reviewed workload set described in
 [Runtime Validation](runtime-validation.md). `verify-receipt` checks one staged, promoted or
 refusal receipt against the issuer public key at `<stage-root>/issuer/ed25519.pub.pem` and needs no
 network. `attest-receipt` verifies the receipt with the stage-root issuer key and writes its in-toto
