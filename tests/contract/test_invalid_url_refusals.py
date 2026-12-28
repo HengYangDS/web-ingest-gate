@@ -75,6 +75,31 @@ class InvalidUrlRefusalTests(unittest.TestCase):
             client.fetch("https://example.com/start", timeout_seconds=5, max_bytes=1024)
         self.assertEqual(str(caught.exception), "invalid_url")
 
+    def test_malformed_bracketed_redirect_location_is_an_ingestion_error(self):
+        responses = [
+            RawHttpResponse(
+                url="https://example.com/start",
+                status_code=302,
+                headers={"Location": "https://[::1/robots.txt"},
+                body=b"",
+            )
+        ]
+
+        def transport(url, *, timeout_seconds, max_bytes):
+            return responses.pop(0)
+
+        client = SafeHttpClient(resolver=PUBLIC_RESOLVER, transport=transport)
+        with self.assertRaises(IngestionError) as caught:
+            client.fetch("https://example.com/start", timeout_seconds=5, max_bytes=1024)
+        self.assertEqual(str(caught.exception), "invalid_url")
+
+    def test_robots_and_tdm_fetch_wrap_a_malformed_url(self):
+        client = SafeHttpClient(resolver=PUBLIC_RESOLVER, transport=lambda *a, **k: None)
+        with self.assertRaisesRegex(IngestionError, "robots_unavailable:invalid_url"):
+            client.fetch_robots("https://[::1/", timeout_seconds=5)
+        with self.assertRaisesRegex(IngestionError, "tdm_unavailable:invalid_url"):
+            client.fetch_tdm("https://[::1/", timeout_seconds=5)
+
     def test_robots_fetch_with_a_malformed_redirect_leaves_a_refusal_receipt(self):
         def transport(url, *, timeout_seconds, max_bytes):
             if url.endswith("/robots.txt"):

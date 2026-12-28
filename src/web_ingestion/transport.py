@@ -85,7 +85,11 @@ class SafeHttpClient:
                 location = header_value(response.headers, "Location")
                 if not location:
                     raise IngestionError("redirect_without_location")
-                current = self._admit(urljoin(current, location))
+                try:
+                    joined = urljoin(current, location)
+                except ValueError as exc:
+                    raise IngestionError("invalid_url") from exc
+                current = self._admit(joined)
                 chain.append(current)
                 continue
             if response.status_code >= 400:
@@ -102,7 +106,10 @@ class SafeHttpClient:
         raise IngestionError("redirect_limit_exceeded")
 
     def fetch_robots(self, url: str, *, timeout_seconds: float):
-        parts = urlsplit(url)
+        try:
+            parts = urlsplit(url)
+        except ValueError as exc:
+            raise IngestionError("robots_unavailable:invalid_url") from exc
         robots_url = f"{parts.scheme}://{parts.netloc}/robots.txt"
         agent = ingestion_agent()
         try:
@@ -124,7 +131,10 @@ class SafeHttpClient:
         )
 
     def fetch_tdm(self, url: str, *, timeout_seconds: float) -> TdmSource:
-        parts = urlsplit(url)
+        try:
+            parts = urlsplit(url)
+        except ValueError as exc:
+            raise IngestionError("tdm_unavailable:invalid_url") from exc
         tdm_url = f"{parts.scheme}://{parts.netloc}/.well-known/tdmrep.json"
         try:
             response = self.fetch(tdm_url, timeout_seconds=timeout_seconds, max_bytes=256 * 1024)

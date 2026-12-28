@@ -27,9 +27,12 @@ skipped and no refusal receipt is written.
 ValueError` and return `TargetDecision(False, "", "invalid_url")`. The reason is a fixed
    string, so no port text or host from the malformed URL enters the receipt; the controller
    records it under `target` without `requested_url` because the target was not validated.
-2. **Redirect hops take the same path.** `SafeHttpClient._admit` raises `IngestionError(decision.reason)`
-   for a non-allowed decision, so a malformed `Location` becomes an `IngestionError("invalid_url")`
-   and the existing `transport`, `robots` or `tdm` refusal path records it.
+2. **Redirect hops take the same path.** `SafeHttpClient.fetch` catches a `ValueError` from
+   `urljoin(current, location)` as `IngestionError("invalid_url")`, and `_admit` raises
+   `IngestionError(decision.reason)` for a non-allowed decision, so a malformed `Location` becomes
+   an `IngestionError("invalid_url")` and the existing `transport`, `robots` or `tdm` refusal path
+   records it. `fetch_robots` and `fetch_tdm` wrap a `ValueError` from their own `urlsplit` as
+   `robots_unavailable:invalid_url` and `tdm_unavailable:invalid_url`.
 3. **Drop the pre-loop `canonicalize_url` in `validate_redirect_chain`.** The loop calls
    `validate_target` for every element, so the separate first-element call only added a raise
    path for malformed input.
