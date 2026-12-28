@@ -5,6 +5,15 @@ from __future__ import annotations
 from ..contracts import IngestionError
 
 
+def trafilatura_version() -> str:
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return f"trafilatura@{version('trafilatura')}"
+    except PackageNotFoundError:
+        return "trafilatura@unknown"
+
+
 def extract(content: bytes) -> str:
     import trafilatura
 

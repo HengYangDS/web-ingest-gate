@@ -9,9 +9,11 @@ import socket
 import urllib.robotparser
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from . import declarations
+from .contracts import IngestionRequest
 
 TRACKING_PARAMETERS = frozenset({"fbclid", "gclid", "mc_cid", "mc_eid"})
 FORBIDDEN_PERSISTENCE_FIELDS = frozenset({"body", "content", "html", "markdown", "raw_response"})
@@ -175,6 +177,22 @@ def validate_redirect_chain(
         if not latest.allowed:
             return latest
     return latest
+
+
+def match_workload(request: IngestionRequest, workloads: dict[str, dict[str, Any]]) -> str | None:
+    """Return the authorized workload id whose declared identity the request repeats exactly."""
+    requested_url = canonicalize_url(request.url)
+    for workload_id, entry in workloads.items():
+        if canonicalize_url(str(entry["url"])) != requested_url:
+            continue
+        if str(entry["purpose"]).strip() != request.purpose.strip():
+            continue
+        if str(entry["mode"]) != request.mode or int(entry["max_pages"]) != request.max_pages:
+            continue
+        if request.timeout_seconds > float(entry["timeout_seconds"]):
+            continue
+        return workload_id
+    return None
 
 
 CONTENT_SIGNAL_NAMES = declarations.CONTENT_SIGNAL_NAMES

@@ -11,6 +11,7 @@ from typing import Any
 
 from . import declarations
 from .adapters.static import extract as default_static_extractor
+from .adapters.static import trafilatura_version
 from .contracts import (
     MAX_RESPONSE_BYTES,
     ExtractedPage,
@@ -25,6 +26,7 @@ from .policy import (
     TargetPolicy,
     canonicalize_url,
     is_allowed_content_type,
+    match_workload,
     validate_target,
 )
 from .staging import StageStore, utc_now
@@ -43,22 +45,6 @@ def _safe_reason(reason: str) -> str:
         if separator:
             return f"{head}{marker.rstrip(':')}"
     return reason
-
-
-def match_workload(request: IngestionRequest, workloads: dict[str, dict[str, Any]]) -> str | None:
-    """Return the authorized workload id whose declared identity the request repeats exactly."""
-    requested_url = canonicalize_url(request.url)
-    for workload_id, entry in workloads.items():
-        if canonicalize_url(str(entry["url"])) != requested_url:
-            continue
-        if str(entry["purpose"]).strip() != request.purpose.strip():
-            continue
-        if str(entry["mode"]) != request.mode or int(entry["max_pages"]) != request.max_pages:
-            continue
-        if request.timeout_seconds > float(entry["timeout_seconds"]):
-            continue
-        return workload_id
-    return None
 
 
 class IngestionController:
@@ -370,7 +356,7 @@ class IngestionController:
                 workload_id=workload_id,
                 discovered_count=1,
                 page_index=0,
-                parser_version=_trafilatura_version(),
+                parser_version=trafilatura_version(),
                 raw_body_sha256=hashlib.sha256(target.body).hexdigest(),
             )
             return IngestionOutcome(request_id, route, (receipt,), content)
@@ -384,7 +370,17 @@ class IngestionController:
                 public_target=True,
             )
         assert self.browser_handler is not None
-        pages = self.browser_handler(request)
+        try:
+            pages = self.browser_handler(request)
+        except (OSError, RuntimeError, ValueError) as exc:
+            self._refuse(
+                stage_root,
+                request,
+                "handler",
+                f"handler_error:{type(exc).__name__}",
+                workload_id=workload_id,
+                public_target=True,
+            )
         if not isinstance(pages, list) or not 1 <= len(pages) <= request.max_pages:
             self._refuse(
                 stage_root,
@@ -513,12 +509,3 @@ class IngestionController:
                 public_target=True,
             )
         return IngestionOutcome(request_id, route, tuple(receipts), "\n".join(contents))
-
-
-def _trafilatura_version() -> str:
-    from importlib.metadata import PackageNotFoundError, version
-
-    try:
-        return f"trafilatura@{version('trafilatura')}"
-    except PackageNotFoundError:
-        return "trafilatura@unknown"
