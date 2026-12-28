@@ -44,8 +44,9 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 - DR-0008 records the consumer-conditional status of the repository: it stays active and is
   reviewed on 2027-03-26 against the named-consumer condition, with no scheduled task.
-- The ETHOS pin moves to 0.3.0-beta.2 (`rebind-ethos-0-3-0-beta-2`), bringing the pre-push hook
-  fix and the transform repair; the runtime rebinds to 0.3.0-beta.2.
+- The ETHOS pin moves to 0.3.0-beta.3 (`rebind-ethos-0-3-0-beta-3`), bringing the change-scope
+  gate fix, the rebuilt-tag publication fix and the rule-derived selection reasons; the runtime
+  rebinds to 0.3.0-beta.3.
 - Admission decisions in receipts are real: `ingest` matches the request against
   `system/policies/authorized-workloads.json` and records `workload_id`; `ingestion-policy.json`
   and `routing.json` are read at runtime and receipts record `policy_version`; robots.txt is
