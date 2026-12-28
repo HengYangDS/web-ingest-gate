@@ -66,7 +66,10 @@ bytes the static extractor read. Browser and crawl receipts omit it: their extra
 from the Firecrawl adapter's text, not from the preflight response bytes the controller held, so
 no raw digest names their source. `content_sha256` names the extracted content on every route.
 
-A network or transport failure during the robots, TDM or page fetch is a refusal under `robots`,
+A URL that cannot be parsed (a malformed port or bracketed host) is refused under `target` with
+reason `invalid_url`, and the same reason refuses a redirect hop whose `Location` cannot be
+parsed; neither the malformed text nor its host enters the receipt. A network or transport
+failure during the robots, TDM or page fetch is a refusal under `robots`,
 `tdm` or `transport` whose reason names only the exception type
 (`network_error:<ExceptionType>`, wrapped as `robots_unavailable:...` or `tdm_unavailable:...`);
 no address or transport message enters it. Every admission refusal (target, allowlist, robots,

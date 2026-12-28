@@ -222,17 +222,22 @@ class BrowserRouteTests(unittest.TestCase):
         import io
         import json
         from contextlib import redirect_stdout
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
 
         from web_ingestion.cli import main
 
-        args = [*STATIC_ARGS, "--stage-root", "/tmp/stage"]
-        args[2] = "https://example.com:abc/"
-        printed = io.StringIO()
-        with redirect_stdout(printed):
-            self.assertEqual(main(args), 1)
+        with TemporaryDirectory() as directory:
+            args = [*STATIC_ARGS, "--stage-root", directory]
+            args[2] = "https://example.com:abc/"
+            printed = io.StringIO()
+            with redirect_stdout(printed):
+                self.assertEqual(main(args), 1)
+            refusals = list((Path(directory) / "refusals").glob("*.json"))
         document = json.loads(printed.getvalue())
         self.assertEqual(list(document), ["schema_version", "ok", "problem"])
-        self.assertIn("Port", document["problem"]["evidence"])
+        self.assertIn("invalid_url", document["problem"]["evidence"])
+        self.assertEqual(len(refusals), 1)
 
     def test_a_malformed_firecrawl_payload_is_rendered_as_a_refusal(self):
         import io

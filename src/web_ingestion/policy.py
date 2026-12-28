@@ -131,7 +131,10 @@ def validate_target(
     url: str, *, policy: TargetPolicy, resolver: Callable[[str], Iterable[str]] = default_resolver
 ) -> TargetDecision:
     """Reject non-web, credentialed, unresolvable, and non-public targets."""
-    canonical_url = canonicalize_url(url)
+    try:
+        canonical_url = canonicalize_url(url)
+    except ValueError:
+        return TargetDecision(False, "", "invalid_url")
     parts = urlsplit(canonical_url)
     if parts.scheme not in policy.allowed_schemes:
         return TargetDecision(False, canonical_url, f"blocked_scheme:{parts.scheme or 'missing'}")
@@ -166,7 +169,7 @@ def validate_redirect_chain(
     sequence = list(urls)
     if not sequence:
         return TargetDecision(False, "", "empty_redirect_chain")
-    latest = TargetDecision(False, canonicalize_url(sequence[0]), "empty_redirect_chain")
+    latest = TargetDecision(False, "", "empty_redirect_chain")
     for target in sequence:
         latest = validate_target(target, policy=policy, resolver=resolver)
         if not latest.allowed:

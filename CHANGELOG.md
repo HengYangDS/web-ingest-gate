@@ -42,6 +42,9 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Changed
 
+- A URL that cannot be parsed (malformed port or bracketed host), or a redirect `Location` that
+  cannot be parsed, is refused with reason `invalid_url` and a refusal receipt under `target` or
+  the fetching stage; previously a `ValueError` escaped and left no refusal receipt.
 - Bridge preparation and in-memory delivery verify the promoted receipt against a caller-supplied
   public key (`prepare-rag --public-key PUBLIC_KEY_PEM`); previously a hand-written JSON with
   `promotion_state: promoted` was accepted, and runtime validation now passes the stage root's

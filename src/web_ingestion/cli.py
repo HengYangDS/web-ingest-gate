@@ -39,8 +39,8 @@ REFUSAL_FIX = {
 
 # Domain failures, schema validation, adapter runtime errors, malformed input or payloads and
 # transport, subprocess or file-system errors are refusals; anything else still propagates as a
-# defect.  ValueError covers an invalid URL port and a JSON decoding failure in an adapter
-# payload; subprocess.SubprocessError covers a runtime command that times out or cannot start.
+# defect.  ValueError covers a JSON decoding failure in an adapter payload;
+# subprocess.SubprocessError covers a runtime command that times out or cannot start.
 REFUSAL_ERRORS = (
     IngestionError,
     PromotionError,
