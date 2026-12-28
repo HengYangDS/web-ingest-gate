@@ -5,8 +5,9 @@ from pathlib import Path
 
 from web_ingestion import HttpFetch, IngestionError, IngestionRequest
 from web_ingestion.controller import IngestionController
-from web_ingestion.policy import RobotsDecision, TdmSource
+from web_ingestion.policy import RobotsDecision
 from web_ingestion.schema import validate_named
+from web_ingestion.tdm import TdmSource
 
 
 def PUBLIC_RESOLVER(_host):
@@ -41,10 +42,14 @@ class _FakeHttpClient:
 
 
 def _workloads(*, mode="static", purpose="validate the controlled static route"):
+    return _workloads_for("https://example.com/", mode=mode, purpose=purpose)
+
+
+def _workloads_for(url, *, mode="static", purpose="validate the controlled static route"):
     return {
         "fixture-workload": {
             "id": "fixture-workload",
-            "url": "https://example.com/",
+            "url": url,
             "purpose": purpose,
             "mode": mode,
             "max_pages": 1,
@@ -83,7 +88,7 @@ class TdmRefusalReceiptTests(unittest.TestCase):
             for path in sorted(directory.glob("*.json"))
         ]
 
-    def test_tdm_file_reservation_is_decided_before_the_page_and_leaves_a_refusal(self):
+    def test_tdm_file_reservation_refuses_when_no_response_value_supersedes_it(self):
         client = _FakeHttpClient(tdm_text=json.dumps([{"location": "/", "tdm-reservation": 1}]))
         controller = self._controller(http_client=client)
         with tempfile.TemporaryDirectory() as directory:
@@ -91,13 +96,128 @@ class TdmRefusalReceiptTests(unittest.TestCase):
             with self.assertRaisesRegex(IngestionError, "tdm_reserved:file"):
                 controller.ingest(self._request(), stage_root=root)
             refusals = self._refusals(root)
+            staged = list((root / "staging").glob("*.json")) if (root / "staging").exists() else []
         self.assertEqual(validate_named(refusals[0], "refusal-receipt"), [])
         self.assertEqual(
-            client.calls, [("robots", "https://example.com/"), ("tdm", "https://example.com/")]
+            client.calls,
+            [
+                ("robots", "https://example.com/"),
+                ("tdm", "https://example.com/"),
+                ("fetch", "https://example.com/"),
+            ],
         )
         self.assertEqual(refusals[0]["stage"], "tdm")
         self.assertEqual(refusals[0]["reason"], "tdm_reserved:file")
         self.assertEqual(len(refusals[0]["signature"]), 128)
+        self.assertEqual(staged, [])
+
+    def test_response_header_or_meta_zero_supersedes_a_file_reservation(self):
+        for headers, body, source in (
+            ({"Content-Type": "text/html", "tdm-reservation": "0"}, b"<html></html>", "header"),
+            (
+                {"Content-Type": "text/html"},
+                b'<meta name="tdm-reservation" content="0">',
+                "meta",
+            ),
+        ):
+            client = _FakeHttpClient(tdm_text=json.dumps([{"location": "/", "tdm-reservation": 1}]))
+            client.response = HttpFetch(
+                requested_url="https://example.com/",
+                final_url="https://example.com/final",
+                status_code=200,
+                headers=headers,
+                body=body,
+                redirect_chain=("https://example.com/", "https://example.com/final"),
+            )
+            controller = self._controller(http_client=client)
+            with tempfile.TemporaryDirectory() as directory:
+                outcome = controller.ingest(self._request(), stage_root=Path(directory))
+                receipt = json.loads(outcome.stage_receipt.read_text(encoding="utf-8"))
+            self.assertEqual(
+                receipt["tdm_reservation"],
+                {"value": "0", "source": source, "decision": "allowed"},
+            )
+
+    def test_meta_one_supersedes_a_header_zero_and_refuses(self):
+        client = _FakeHttpClient()
+        client.response = HttpFetch(
+            requested_url="https://example.com/",
+            final_url="https://example.com/final",
+            status_code=200,
+            headers={"Content-Type": "text/html", "tdm-reservation": "0"},
+            body=b'<html><head><meta name="tdm-reservation" content="1"></head></html>',
+            redirect_chain=("https://example.com/", "https://example.com/final"),
+        )
+        controller = self._controller(http_client=client)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(IngestionError, "tdm_reserved:meta"):
+                controller.ingest(self._request(), stage_root=root)
+            refusals = self._refusals(root)
+        self.assertEqual(refusals[0]["stage"], "tdm")
+        self.assertEqual(refusals[0]["reason"], "tdm_reserved:meta")
+
+    def test_a_redirect_hop_header_and_the_final_url_path_are_evaluated(self):
+        client = _FakeHttpClient()
+        client.response = HttpFetch(
+            requested_url="https://example.com/start",
+            final_url="https://example.com/other/page",
+            status_code=200,
+            headers={"Content-Type": "text/html"},
+            body=b"<html></html>",
+            redirect_chain=("https://example.com/start", "https://example.com/other/page"),
+            hop_headers=(
+                {"Location": "/other/page", "tdm-reservation": "1"},
+                {"Content-Type": "text/html"},
+            ),
+        )
+        controller = self._controller(
+            http_client=client,
+            workloads=_workloads_for("https://example.com/start"),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(IngestionError, "tdm_reserved:header"):
+                controller.ingest(self._request(url="https://example.com/start"), stage_root=root)
+            refusals = self._refusals(root)
+        self.assertEqual(refusals[0]["reason"], "tdm_reserved:header")
+
+        file_client = _FakeHttpClient(
+            tdm_text=json.dumps([{"location": "/reserved/", "tdm-reservation": 1}])
+        )
+        file_client.response = HttpFetch(
+            requested_url="https://example.com/start",
+            final_url="https://example.com/reserved/page",
+            status_code=200,
+            headers={"Content-Type": "text/html"},
+            body=b"<html></html>",
+            redirect_chain=("https://example.com/start", "https://example.com/reserved/page"),
+            hop_headers=({"Location": "/reserved/page"}, {"Content-Type": "text/html"}),
+        )
+        controller = self._controller(
+            http_client=file_client,
+            workloads=_workloads_for("https://example.com/start"),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(IngestionError, "tdm_reserved:file"):
+                controller.ingest(self._request(url="https://example.com/start"), stage_root=root)
+
+    def test_a_declaration_that_does_not_respect_reservation_skips_the_tdm_fetch(self):
+        from unittest import mock
+
+        class TdmUnavailable(_FakeHttpClient):
+            def fetch_tdm(self, url: str, *, timeout_seconds: float):
+                raise IngestionError("tdm_unavailable:http_status:503")
+
+        with mock.patch(
+            "web_ingestion.declarations.tdm", return_value={"respect_reservation": False}
+        ):
+            controller = self._controller(http_client=TdmUnavailable())
+            with tempfile.TemporaryDirectory() as directory:
+                outcome = controller.ingest(self._request(), stage_root=Path(directory))
+                receipt = json.loads(outcome.stage_receipt.read_text(encoding="utf-8"))
+        self.assertEqual(receipt["tdm_reservation"]["decision"], "allowed")
 
     def test_tdm_header_and_meta_reservations_refuse_after_the_page_fetch(self):
         for headers, body, source in (

@@ -83,6 +83,76 @@ class SafeTransportTests(unittest.TestCase):
             client.fetch("https://example.com/start", timeout_seconds=5, max_bytes=1024)
         self.assertEqual(calls, ["https://example.com/start"])
 
+    def test_fetch_tdm_reads_the_well_known_file_and_wraps_failures(self):
+        import hashlib
+
+        from web_ingestion import IngestionError, RawHttpResponse, SafeHttpClient
+        from web_ingestion.tdm import TdmSource
+
+        calls = []
+
+        def resolver(host: str):
+            return ["93.184.216.34"]
+
+        def respond(status, body, headers=None):
+            def transport(url: str, *, timeout_seconds: float, max_bytes: int):
+                calls.append(url)
+                return RawHttpResponse(
+                    url=url, status_code=status, headers=headers or {}, body=body
+                )
+
+            return transport
+
+        body = b'[{"location": "/", "tdm-reservation": 1}]'
+        found = SafeHttpClient(resolver=resolver, transport=respond(200, body)).fetch_tdm(
+            "https://example.com/page?x=1", timeout_seconds=5
+        )
+        missing = SafeHttpClient(resolver=resolver, transport=respond(404, b"")).fetch_tdm(
+            "https://example.com/page", timeout_seconds=5
+        )
+        with self.assertRaisesRegex(IngestionError, "tdm_unavailable:http_status:503"):
+            SafeHttpClient(resolver=resolver, transport=respond(503, b"")).fetch_tdm(
+                "https://example.com/page", timeout_seconds=5
+            )
+
+        self.assertEqual(found, TdmSource(body.decode(), hashlib.sha256(body).hexdigest()))
+        self.assertEqual(missing, TdmSource("", hashlib.sha256(b"").hexdigest()))
+        self.assertEqual(calls, ["https://example.com/.well-known/tdmrep.json"] * 3)
+
+    def test_fetch_keeps_every_hop_header_in_order(self):
+        from web_ingestion import RawHttpResponse, SafeHttpClient
+
+        def resolver(host: str):
+            return ["93.184.216.34"]
+
+        responses = [
+            RawHttpResponse(
+                url="https://example.com/start",
+                status_code=302,
+                headers={"Location": "/final", "tdm-reservation": "1"},
+                body=b"",
+            ),
+            RawHttpResponse(
+                url="https://example.com/final",
+                status_code=200,
+                headers={"Content-Type": "text/html"},
+                body=b"<html></html>",
+            ),
+        ]
+
+        def transport(url: str, *, timeout_seconds: float, max_bytes: int):
+            return responses.pop(0)
+
+        fetch = SafeHttpClient(resolver=resolver, transport=transport).fetch(
+            "https://example.com/start", timeout_seconds=5, max_bytes=1024
+        )
+
+        self.assertEqual(fetch.headers, {"Content-Type": "text/html"})
+        self.assertEqual(
+            fetch.hop_headers,
+            ({"Location": "/final", "tdm-reservation": "1"}, {"Content-Type": "text/html"}),
+        )
+
     def test_refuses_a_certificate_the_host_trusts_outside_the_locked_roots(self):
         from web_ingestion.transport import default_transport
 
@@ -199,7 +269,7 @@ class _FakeHttpClient:
         return self.robots
 
     def fetch_tdm(self, url: str, *, timeout_seconds: float):
-        from web_ingestion.policy import TdmSource
+        from web_ingestion.tdm import TdmSource
 
         self.calls.append(("tdm", url))
         return TdmSource(self.tdm_text, "d" * 64)

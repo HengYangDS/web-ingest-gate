@@ -13,7 +13,8 @@ from urllib.parse import urljoin, urlsplit
 import certifi
 
 from .contracts import HttpFetch, IngestionError, RawHttpResponse
-from .policy import TargetPolicy, TdmSource, evaluate_robots, ingestion_agent, validate_target
+from .policy import TargetPolicy, evaluate_robots, ingestion_agent, validate_target
+from .tdm import TdmSource
 
 
 def default_transport(url: str, *, timeout_seconds: float, max_bytes: int) -> RawHttpResponse:
@@ -65,11 +66,13 @@ class SafeHttpClient:
         started = time.monotonic()
         current = self._admit(url)
         chain = [current]
+        hop_headers: list[dict[str, str]] = []
         for _ in range(6):
             remaining = timeout_seconds - (time.monotonic() - started)
             if remaining <= 0:
                 raise IngestionError("request_timeout")
             response = self.transport(current, timeout_seconds=remaining, max_bytes=max_bytes)
+            hop_headers.append(response.headers)
             if len(response.body) > max_bytes:
                 raise IngestionError("response_exceeds_byte_budget")
             if response.status_code in {301, 302, 303, 307, 308}:
@@ -88,6 +91,7 @@ class SafeHttpClient:
                 response.headers,
                 response.body,
                 tuple(chain),
+                tuple(hop_headers),
             )
         raise IngestionError("redirect_limit_exceeded")
 

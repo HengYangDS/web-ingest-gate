@@ -365,7 +365,7 @@ class StagingPromotionTests(unittest.TestCase):
 
 class TdmPolicyTests(unittest.TestCase):
     def test_file_rule_reserves_the_matching_path_and_allows_another_path(self):
-        from web_ingestion.policy import evaluate_tdm
+        from web_ingestion.tdm import evaluate_tdm
 
         rules = json.dumps(
             [
@@ -384,7 +384,7 @@ class TdmPolicyTests(unittest.TestCase):
         self.assertFalse(image.allowed)
 
     def test_first_matching_rule_wins_in_array_order(self):
-        from web_ingestion.policy import evaluate_tdm
+        from web_ingestion.tdm import evaluate_tdm
 
         rules = json.dumps(
             [
@@ -398,7 +398,7 @@ class TdmPolicyTests(unittest.TestCase):
         self.assertEqual(decision.source, "file")
 
     def test_end_anchor_and_case_sensitive_matching(self):
-        from web_ingestion.policy import evaluate_tdm
+        from web_ingestion.tdm import evaluate_tdm
 
         rules = json.dumps([{"location": "/exact$", "tdm-reservation": 1}])
 
@@ -406,8 +406,52 @@ class TdmPolicyTests(unittest.TestCase):
         self.assertTrue(evaluate_tdm(rules, "https://example.com/exact/more").allowed)
         self.assertTrue(evaluate_tdm(rules, "https://example.com/Exact").allowed)
 
+    def test_percent_encoded_pattern_and_unreserved_path_characters_match(self):
+        from web_ingestion.tdm import evaluate_tdm
+
+        encoded = evaluate_tdm(
+            json.dumps([{"location": "/path/foo-%24", "tdm-reservation": 1}]),
+            "https://example.com/path/foo-$",
+        )
+        tilde = evaluate_tdm(
+            json.dumps([{"location": "/a~b", "tdm-reservation": 1}]),
+            "https://example.com/a%7Eb",
+        )
+
+        self.assertFalse(encoded.allowed)
+        self.assertFalse(tilde.allowed)
+
+    def test_dot_segments_in_the_path_are_canonicalized_before_matching(self):
+        from web_ingestion.tdm import evaluate_tdm
+
+        rules = json.dumps([{"location": "/reserved/", "tdm-reservation": 1}])
+        decision = evaluate_tdm(rules, "https://example.com/x/../reserved/page")
+
+        self.assertFalse(decision.allowed)
+        self.assertEqual(decision.source, "file")
+
+    def test_header_layers_are_folded_in_response_order(self):
+        from web_ingestion.tdm import evaluate_tdm
+
+        rules = json.dumps([{"location": "/", "tdm-reservation": 1}])
+        allowed = evaluate_tdm(
+            rules,
+            "https://example.com/page",
+            headers=({"tdm-reservation": "1"}, {"tdm-reservation": "0"}),
+        )
+        refused = evaluate_tdm(
+            rules,
+            "https://example.com/page",
+            headers=({"tdm-reservation": "0"}, {"tdm-reservation": "1"}),
+        )
+
+        self.assertTrue(allowed.allowed)
+        self.assertEqual((allowed.value, allowed.source), ("0", "header"))
+        self.assertFalse(refused.allowed)
+        self.assertEqual((refused.value, refused.source), ("1", "header"))
+
     def test_a_protocol_error_value_leaves_the_match_unset(self):
-        from web_ingestion.policy import evaluate_tdm
+        from web_ingestion.tdm import evaluate_tdm
 
         rules = json.dumps(
             [
@@ -421,7 +465,7 @@ class TdmPolicyTests(unittest.TestCase):
         self.assertEqual((decision.value, decision.source), ("unspecified", "none"))
 
     def test_malformed_or_non_array_file_is_unset(self):
-        from web_ingestion.policy import evaluate_tdm
+        from web_ingestion.tdm import evaluate_tdm
 
         for text in ("{not json", '{"location": "/", "tdm-reservation": 1}', "[]", ""):
             decision = evaluate_tdm(text, "https://example.com/")
@@ -429,7 +473,7 @@ class TdmPolicyTests(unittest.TestCase):
             self.assertEqual(decision.source, "none")
 
     def test_header_supersedes_file_and_meta_supersedes_header(self):
-        from web_ingestion.policy import evaluate_tdm
+        from web_ingestion.tdm import evaluate_tdm
 
         rules = json.dumps([{"location": "/", "tdm-reservation": 1}])
         header = evaluate_tdm(rules, "https://example.com/page", headers={"TDM-Reservation": "0"})
@@ -448,7 +492,7 @@ class TdmPolicyTests(unittest.TestCase):
         self.assertEqual((meta.value, meta.source), ("1", "meta"))
 
     def test_absence_does_not_reset_and_invalid_later_value_keeps_the_earlier_one(self):
-        from web_ingestion.policy import evaluate_tdm
+        from web_ingestion.tdm import evaluate_tdm
 
         rules = json.dumps([{"location": "/", "tdm-reservation": 1}])
         no_reset = evaluate_tdm(rules, "https://example.com/page", headers={})
@@ -479,7 +523,7 @@ class TdmPolicyTests(unittest.TestCase):
         import json
         from unittest import mock
 
-        from web_ingestion.policy import evaluate_tdm
+        from web_ingestion.tdm import evaluate_tdm
 
         rules = json.dumps([{"location": "/", "tdm-reservation": 1}])
         with mock.patch(
@@ -494,7 +538,7 @@ class TdmPolicyTests(unittest.TestCase):
         from unittest import mock
 
         from web_ingestion.declarations import DeclarationError
-        from web_ingestion.policy import evaluate_tdm
+        from web_ingestion.tdm import evaluate_tdm
 
         with mock.patch(
             "web_ingestion.declarations.ingestion_policy",

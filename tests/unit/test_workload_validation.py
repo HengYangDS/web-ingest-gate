@@ -12,8 +12,9 @@ from unittest.mock import patch
 from web_ingestion import validation
 from web_ingestion.contracts import HttpFetch, IngestionError
 from web_ingestion.controller import IngestionController
-from web_ingestion.policy import RobotsDecision, TdmSource
+from web_ingestion.policy import RobotsDecision
 from web_ingestion.schema import load_named_schema, validate_document
+from web_ingestion.tdm import TdmSource
 
 CLEAN = {"containers": 0, "volumes": 0, "networks": 0, "published_listener": 0}
 STATIC_BODY = "Useful fixture body with sufficient quality."

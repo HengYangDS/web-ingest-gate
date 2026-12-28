@@ -34,7 +34,7 @@ class _FakeHttpClient:
         return self.robots
 
     def fetch_tdm(self, url: str, *, timeout_seconds: float):
-        from web_ingestion.policy import TdmSource
+        from web_ingestion.tdm import TdmSource
 
         self.calls.append(("tdm", url))
         return TdmSource(self.tdm_text, "e" * 64)
