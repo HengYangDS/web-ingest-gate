@@ -8,6 +8,10 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Added
 
+- A static-route staging and promotion receipt records `raw_body_sha256`, the SHA-256 of the raw
+  HTTP response body bytes the static extractor read, beside the extracted-content
+  `content_sha256`. Browser and crawl receipts omit the field because the Firecrawl adapter
+  returns no raw bytes.
 - `web-ingest attest-receipt` maps a signed receipt to an in-toto Statement v1 in a DSSE envelope
   signed over the DSSE pre-authentication encoding, and `web-ingest verify-attestation` verifies
   the envelope, subject digest and embedded receipt offline. The canonical receipt stays the stored

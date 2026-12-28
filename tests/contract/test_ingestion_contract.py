@@ -1,3 +1,4 @@
+import hashlib
 import http.server
 import ipaddress
 import json
@@ -261,7 +262,8 @@ class ControllerReceiptTests(unittest.TestCase):
         ]
 
     def test_stages_body_redacted_receipt_with_operational_fields(self):
-        controller = self._controller()
+        client = _FakeHttpClient()
+        controller = self._controller(http_client=client)
         with tempfile.TemporaryDirectory() as directory:
             outcome = controller.ingest(self._request(), stage_root=Path(directory))
             persisted = json.loads(outcome.stage_receipt.read_text(encoding="utf-8"))
@@ -283,6 +285,10 @@ class ControllerReceiptTests(unittest.TestCase):
         self.assertEqual(persisted["page_index"], 0)
         self.assertIn("issuer_key_id", persisted)
         self.assertIn("signature", persisted)
+        self.assertEqual(
+            persisted["raw_body_sha256"],
+            hashlib.sha256(client.response.body).hexdigest(),
+        )
         self.assertEqual(persisted["dedupe_decision"], "unique")
         self.assertEqual(
             persisted["redirect_chain"],
@@ -309,6 +315,24 @@ class ControllerReceiptTests(unittest.TestCase):
             self.assertEqual(persisted["dedupe_decision"], "duplicate")
             with self.assertRaises(PromotionError):
                 StageStore(root).promote(duplicate.stage_receipt, explicit_confirmation=True)
+
+    def test_browser_page_receipt_omits_the_raw_body_digest(self):
+        from web_ingestion import ExtractedPage
+
+        controller = self._controller(
+            workloads=_workloads(mode="browser", purpose="validate browser receipt shape"),
+            browser_handler=lambda _: [
+                ExtractedPage("rendered body", "One", "https://example.com/one")
+            ],
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            outcome = controller.ingest(
+                self._request(mode="browser", purpose="validate browser receipt shape"),
+                stage_root=Path(directory),
+            )
+            receipt = json.loads(outcome.stage_receipt.read_text(encoding="utf-8"))
+        self.assertNotIn("raw_body_sha256", receipt)
+        self.assertEqual(receipt["content_sha256"], hashlib.sha256(b"rendered body").hexdigest())
 
     def test_firecrawl_result_cannot_exceed_the_approved_page_budget(self):
         from web_ingestion import ExtractedPage, IngestionError

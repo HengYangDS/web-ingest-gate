@@ -174,6 +174,7 @@ class IngestionController:
         discovered_count: int,
         page_index: int,
         parser_version: str,
+        raw_body_sha256: str | None = None,
     ) -> Path:
         digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
         duplicate = self._has_duplicate(stage_root, digest)
@@ -214,6 +215,8 @@ class IngestionController:
                 "discovered_count": discovered_count,
             },
         }
+        if raw_body_sha256 is not None:
+            record["raw_body_sha256"] = raw_body_sha256
         return StageStore(stage_root).stage(record)
 
     def preflight(self, request: IngestionRequest, *, stage_root: Path | None = None) -> Admitted:
@@ -319,6 +322,7 @@ class IngestionController:
                 discovered_count=1,
                 page_index=0,
                 parser_version=_trafilatura_version(),
+                raw_body_sha256=hashlib.sha256(target.body).hexdigest(),
             )
             return IngestionOutcome(request_id, route, (receipt,), content)
         if self.browser_handler is None:

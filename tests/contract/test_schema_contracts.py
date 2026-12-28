@@ -43,6 +43,15 @@ class SchemaContractTests(unittest.TestCase):
 
         self.assertEqual(validate_named(self.stage_receipt(), "stage-receipt"), [])
 
+    def test_stage_schema_rejects_an_invalid_raw_body_digest(self):
+        from web_ingestion.schema import validate_named
+
+        invalid = copy.deepcopy(self.stage_receipt())
+        invalid["raw_body_sha256"] = "not-a-digest"
+        errors = validate_named(invalid, "stage-receipt")
+        self.assertTrue(any("raw_body_sha256" in error for error in errors), errors)
+        self.assertEqual(validate_named(self.stage_receipt(), "stage-receipt"), [])
+
     def test_stage_schema_rejects_a_content_signal_outside_the_contract(self):
         from web_ingestion.schema import validate_named
 

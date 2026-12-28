@@ -216,6 +216,7 @@ def _staged_record(**overrides):
         "final_url": "https://example.com/",
         "source_url": "https://example.com/",
         "content_sha256": hashlib.sha256(b"body held only in memory").hexdigest(),
+        "raw_body_sha256": hashlib.sha256(b"raw response held only in memory").hexdigest(),
         "status": "success",
         "content_type": "text/html",
         "fetched_at": "2026-07-13T00:00:00+00:00",

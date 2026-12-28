@@ -36,6 +36,11 @@ Public fetches verify TLS against the `certifi` root store that `uv.lock` pins. 
 bundle and `SSL_CERT_FILE` decide nothing, so a chain gets the same answer on every host, and a lock
 refresh moves the roots.
 
+A static-route receipt also records `raw_body_sha256`, the SHA-256 of the raw HTTP response body
+bytes the static extractor read; browser and crawl receipts omit it because the Firecrawl adapter
+returns extracted text and no raw bytes. `content_sha256` names the extracted content on every
+route.
+
 Every admission refusal (target, allowlist, robots, content signal, transport, content type,
 extraction, page budget, handler, page, page target, page robots, page content signal) writes a
 signed, body-redacted refusal receipt
