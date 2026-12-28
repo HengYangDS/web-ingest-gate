@@ -26,8 +26,10 @@ from .policy import (
     RobotsDecision,
     TargetPolicy,
     canonicalize_url,
+    final_origin_robots,
     is_allowed_content_type,
     match_workload,
+    safe_reason,
     validate_target,
 )
 from .staging import StageStore, utc_now
@@ -36,16 +38,6 @@ from .transport import SafeHttpClient
 
 Resolved = Callable[[str], Iterable[str]]
 Admitted = tuple[HttpFetch, RobotsDecision, TdmDecision, str]
-ADDRESS_REASONS = ("blocked_ip:", "unparseable_resolved_ip:")
-
-
-def _safe_reason(reason: str) -> str:
-    """Strip any IP address from a target refusal so no refusal receipt holds a private target."""
-    for marker in ADDRESS_REASONS:
-        head, separator, _tail = reason.partition(marker)
-        if separator:
-            return f"{head}{marker.rstrip(':')}"
-    return reason
 
 
 class IngestionController:
@@ -103,7 +95,7 @@ class IngestionController:
     ) -> None:
         if stage_root is None:
             return
-        reason = _safe_reason(reason)
+        reason = safe_reason(reason)
         options: dict[str, Any] = {}
         if public_target:
             options["requested_url"] = request.url
@@ -286,6 +278,18 @@ class IngestionController:
                 request,
                 "content_type",
                 "content_type_not_allowed",
+                workload_id=workload_id,
+                public_target=True,
+            )
+        robots, final_stage, final_reason = final_origin_robots(
+            self.http_client, request.url, target.final_url, robots, request.timeout_seconds
+        )
+        if final_stage:
+            self._refuse(
+                stage_root,
+                request,
+                final_stage,
+                final_reason,
                 workload_id=workload_id,
                 public_target=True,
             )

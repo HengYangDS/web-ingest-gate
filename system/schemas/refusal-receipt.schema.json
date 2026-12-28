@@ -41,6 +41,8 @@
         "allowlist",
         "robots",
         "content_signal",
+        "final_robots",
+        "final_content_signal",
         "tdm",
         "transport",
         "content_type",

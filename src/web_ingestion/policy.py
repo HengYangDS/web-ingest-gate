@@ -13,7 +13,7 @@ from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from . import declarations
-from .contracts import IngestionRequest
+from .contracts import IngestionError, IngestionRequest
 
 TRACKING_PARAMETERS = frozenset({"fbclid", "gclid", "mc_cid", "mc_eid"})
 FORBIDDEN_PERSISTENCE_FIELDS = frozenset({"body", "content", "html", "markdown", "raw_response"})
@@ -276,6 +276,45 @@ def evaluate_robots(
         signal_value,
         signal_allowed,
     )
+
+
+ADDRESS_REASONS = ("blocked_ip:", "unparseable_resolved_ip:")
+
+
+def safe_reason(reason: str) -> str:
+    """Strip any IP address from a target refusal so no refusal receipt holds a private target."""
+    for marker in ADDRESS_REASONS:
+        head, separator, _tail = reason.partition(marker)
+        if separator:
+            return f"{head}{marker.rstrip(':')}"
+    return reason
+
+
+def final_origin_robots(
+    client,
+    request_url: str,
+    final_url: str,
+    robots: RobotsDecision,
+    timeout_seconds: float,
+) -> tuple[RobotsDecision, str, str]:
+    """Evaluate the final origin's robots after a cross-origin redirect.
+
+    Returns the decision, the refusal stage (empty when allowed) and the refusal reason.
+    """
+    requested = urlsplit(canonicalize_url(request_url))
+    final = urlsplit(canonicalize_url(final_url))
+    if (requested.scheme, requested.netloc) == (final.scheme, final.netloc):
+        return robots, "", ""
+    try:
+        decision = client.fetch_robots(final_url, timeout_seconds=min(15.0, timeout_seconds))
+    except IngestionError as exc:
+        return robots, "robots", str(exc)
+    if not decision.allowed:
+        return decision, "final_robots", decision.reason
+    if not decision.content_signal_allowed:
+        reason = f"content_signal_disallow:{decision.content_signal_name}"
+        return decision, "final_content_signal", reason
+    return decision, "", ""
 
 
 def is_allowed_content_type(content_type: str | None) -> bool:

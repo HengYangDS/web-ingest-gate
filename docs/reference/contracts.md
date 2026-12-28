@@ -66,6 +66,10 @@ bytes the static extractor read. Browser and crawl receipts omit it: their extra
 from the Firecrawl adapter's text, not from the preflight response bytes the controller held, so
 no raw digest names their source. `content_sha256` names the extracted content on every route.
 
+When a redirect changes the page's origin, the final URL's origin robots.txt is fetched and
+evaluated after the page fetch as well: a disallowed result refuses under `final_robots` and a
+refused signal under `final_content_signal`, a fetch failure under `robots`, and the admitted
+receipt then records the final origin's robots decision, digest, crawl delay and content signal.
 A failure raised by the browser or crawl adapter handler (`OSError`, the adapter's `AdapterError`
 or a JSON/UTF-8 decoding error) is a refusal under `handler` with reason
 `handler_error:<ExceptionType>`, recorded before the `IngestionError` is raised; the exception

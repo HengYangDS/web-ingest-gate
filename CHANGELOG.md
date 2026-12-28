@@ -42,6 +42,10 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Changed
 
+- A redirect to another origin re-evaluates robots.txt and `Content-Signal` for the final
+  origin after the page fetch; a denial refuses under `final_robots` or `final_content_signal`
+  and the receipt records the final origin's robots decision. Previously only the requested
+  origin's robots applied.
 - A browser or crawl adapter handler failure (`OSError`, `AdapterError` from the Firecrawl
   adapter, or a JSON/UTF-8 decoding error) is a refusal under `handler` with reason
   `handler_error:<ExceptionType>` and a refusal receipt; previously the exception escaped the
