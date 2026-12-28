@@ -28,6 +28,12 @@ adapter returns extracted markdown pages and no raw bytes.
    when given; the static route passes `sha256(target.body).hexdigest()`.
 2. **No policy declaration changes.** The digest is provenance, not an admission decision, so
    `policy_version` does not change and existing receipts stay promotable under the same policy.
+3. **The runtime-validation evidence summary keeps its current field list.**
+   `validation.RECEIPT_FIELDS` does not gain `raw_body_sha256`: browser and crawl receipts lack
+   it, and the evidence summary stays comparable across routes; the full receipt still carries it.
+4. **Browser and crawl receipts omit the field although preflight held raw bytes.** The preflight
+   response is not the source of the Firecrawl page text, so hashing it into the page receipt
+   would name the wrong bytes.
 
 ## Risks / Trade-offs
 

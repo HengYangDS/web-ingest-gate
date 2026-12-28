@@ -475,6 +475,7 @@ class RefusalReceiptTests(unittest.TestCase):
         self.assertEqual({record["pages_discovered"] for record in records}, {3})
         self.assertEqual({record["content_type"] for record in records}, {"text/markdown"})
         self.assertTrue(all(record["workload_id"] == "fixture-workload" for record in records))
+        self.assertTrue(all("raw_body_sha256" not in record for record in records))
         self.assertNotIn("denied body", [record.get("final_url") for record in records])
         page_refusals = [refusal for refusal in refusals if refusal["stage"] == "page_target"]
         self.assertEqual(len(page_refusals), 1)

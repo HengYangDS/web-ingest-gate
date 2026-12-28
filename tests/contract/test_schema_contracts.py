@@ -52,6 +52,17 @@ class SchemaContractTests(unittest.TestCase):
         self.assertTrue(any("raw_body_sha256" in error for error in errors), errors)
         self.assertEqual(validate_named(self.stage_receipt(), "stage-receipt"), [])
 
+    def test_promotion_schema_rejects_an_invalid_raw_body_digest(self):
+        from web_ingestion.schema import validate_named
+
+        promoted = copy.deepcopy(self.stage_receipt())
+        promoted["promotion_state"] = "promoted"
+        promoted["promoted_at"] = "2026-07-14T00:00:00+00:00"
+        self.assertEqual(validate_named(promoted, "promotion-receipt"), [])
+        promoted["raw_body_sha256"] = "not-a-digest"
+        errors = validate_named(promoted, "promotion-receipt")
+        self.assertTrue(any("raw_body_sha256" in error for error in errors), errors)
+
     def test_stage_schema_rejects_a_content_signal_outside_the_contract(self):
         from web_ingestion.schema import validate_named
 
