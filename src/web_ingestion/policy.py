@@ -290,25 +290,23 @@ def safe_reason(reason: str) -> str:
     return reason
 
 
-def final_origin_robots(
+def final_robots(
     client,
     request_url: str,
     final_url: str,
     robots: RobotsDecision,
     timeout_seconds: float,
 ) -> tuple[RobotsDecision, str, str]:
-    """Evaluate the final origin's robots after a cross-origin redirect.
+    """Evaluate robots for the final URL when a redirect changed it.
 
     Returns the decision, the refusal stage (empty when allowed) and the refusal reason.
     """
-    requested = urlsplit(canonicalize_url(request_url))
-    final = urlsplit(canonicalize_url(final_url))
-    if (requested.scheme, requested.netloc) == (final.scheme, final.netloc):
+    if canonicalize_url(final_url) == canonicalize_url(request_url):
         return robots, "", ""
     try:
         decision = client.fetch_robots(final_url, timeout_seconds=min(15.0, timeout_seconds))
     except IngestionError as exc:
-        return robots, "robots", str(exc)
+        return robots, "final_robots", str(exc)
     if not decision.allowed:
         return decision, "final_robots", decision.reason
     if not decision.content_signal_allowed:

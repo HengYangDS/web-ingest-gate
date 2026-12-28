@@ -25,28 +25,29 @@ decision.
 
 ## Decisions
 
-1. **Second evaluation after the fetch when the origin changes.** `preflight` compares
-   `(scheme, netloc)` of `canonicalize_url(request.url)` and `canonicalize_url(target.final_url)`.
-   When they differ, it calls `fetch_robots(target.final_url)`, refuses a fetch error under
-   `robots`, a disallowed result under `final_robots` with reason `robots_disallow`, and a
-   refused signal under `final_content_signal` with `content_signal_disallow:<signal>`. The
-   admitted `RobotsDecision` becomes the final one, so the staged receipt's `robots_decision`,
-   `robots_reason`, `robots_sha256`, `content_signal` and `crawl_delay_seconds` describe the
-   origin of the page that was kept.
-2. **Refusal receipts for the final origin stay under the same stage names as crawl pages.**
-   Crawl pages already use `page_robots` and `page_content_signal` for their own origin;
-   `final_robots` and `final_content_signal` name the final URL of a preflight redirect.
-3. **Two helpers move to `policy.py` to keep `controller.py` under the 500 effective-line
-   ceiling.** `final_origin_robots` sits beside `evaluate_robots` and `validate_target`, and
-   `_safe_reason` becomes `policy.safe_reason` beside the IP-reason code it strips. The TDM
-   helper compares origins itself and is unchanged.
+1. **Second evaluation after the fetch when the final URL changed.** `preflight` compares
+   `canonicalize_url(request.url)` with `canonicalize_url(target.final_url)`. When they differ,
+   before the media-type check, it calls `fetch_robots(target.final_url)`, refuses a fetch error
+   or a disallowed result under `final_robots` and a refused signal under
+   `final_content_signal` with `content_signal_disallow:<signal>`, with the final URL recorded as
+   `page_url`. The admitted `RobotsDecision` becomes the final one, so the staged receipt's
+   `robots_decision`, `robots_reason`, `robots_sha256`, `content_signal` and
+   `crawl_delay_seconds` describe the final URL.
+2. **Refusal receipts use `final_robots` and `final_content_signal` with `page_url`.** Crawl
+   pages already use `page_robots` and `page_content_signal` for their own URL; the final stages
+   name the final URL of the preflight request.
+3. **Three helpers move to keep `controller.py` under the 500 effective-line ceiling.**
+   `final_robots` sits in `policy.py` beside `evaluate_robots` and `validate_target`,
+   `_safe_reason` becomes `policy.safe_reason`, and the duplicate-content scan becomes
+   `StageStore.has_duplicate`. The TDM helper is unchanged.
 
 ## Risks / Trade-offs
 
-- [A same-origin redirect does not re-fetch robots] → the origin and path's robots rules are
-  the same file; the first evaluation already covers that origin.
-- [The final robots fetch failure refuses under `robots` rather than `final_robots`] → a fetch
-  failure is not a decision of the final origin; `robots_unavailable:...` carries the cause.
+- [A redirect to another path on the same origin evaluates the path the first evaluation did
+  not] → the same robots.txt is read again for the final URL; the decision uses the same file.
+- [The final robots fetch failure refuses under `final_robots`] → the stage names the final URL
+  the decision belongs to; the reason is the same `robots_unavailable:...` the first robots
+  fetch uses.
 
 ## Migration
 

@@ -22,8 +22,9 @@ validation; allowlist match; robots.txt fetch and evaluation for
 the requested URL, including the `Content-Signal` directive; the TDM reservation file of the
 requested URL's origin; the page request with every redirect hop validated; media type; the TDM
 reservation header and HTML meta of the fetched response. Robots is decided before the page is
-fetched, and the receipt records the decision, its reason, the SHA-256 of the robots.txt bytes and
-the crawl delay. The gate reads
+fetched, and when a redirect changes the final URL, robots for the final URL is fetched and
+evaluated after the fetch and before the media-type check; the receipt records the final
+decision, its reason, the SHA-256 of the robots.txt bytes read and the crawl delay. The gate reads
 `Content-Signal` (search, ai-input, ai-train; yes or no) from the robots.txt group that applies to
 its user agent, specific groups before `*`; `ingestion-policy.json` declares the signal it answers
 to (`ai-input`) and that a `no` refuses (`respect_no`). A refused signal at preflight writes a refusal receipt
@@ -66,10 +67,11 @@ bytes the static extractor read. Browser and crawl receipts omit it: their extra
 from the Firecrawl adapter's text, not from the preflight response bytes the controller held, so
 no raw digest names their source. `content_sha256` names the extracted content on every route.
 
-When a redirect changes the page's origin, the final URL's origin robots.txt is fetched and
-evaluated after the page fetch as well: a disallowed result refuses under `final_robots` and a
-refused signal under `final_content_signal`, a fetch failure under `robots`, and the admitted
-receipt then records the final origin's robots decision, digest, crawl delay and content signal.
+When a redirect changes the final URL (another origin, scheme or path), robots.txt is fetched and
+evaluated for the final URL after the page fetch and before the media-type check: a disallowed
+result or a failed fetch refuses under `final_robots`, a refused signal under
+`final_content_signal`, and the refusal receipt records the final URL as `page_url`. The admitted
+receipt then records the final robots decision, digest, crawl delay and content signal.
 A failure raised by the browser or crawl adapter handler (`OSError`, the adapter's `AdapterError`
 or a JSON/UTF-8 decoding error) is a refusal under `handler` with reason
 `handler_error:<ExceptionType>`, recorded before the `IngestionError` is raised; the exception
@@ -84,7 +86,8 @@ failure during the robots, TDM or page fetch is a refusal under `robots`,
 (`network_error:<ExceptionType>`, wrapped as `robots_unavailable:...` or `tdm_unavailable:...`);
 no address or transport message enters it. Every admission refusal (target, allowlist, robots,
 content signal, tdm, transport, content type, extraction, page budget, handler, page, page target,
-page robots, page content signal, page tdm) writes a signed, body-redacted refusal receipt
+page robots, page content signal, page tdm, final robots, final content signal) writes a signed,
+body-redacted refusal receipt
 under `<stage-root>/refusals/` before the request is refused. A refusal receipt always carries the
 SHA-256 of the requested URL and of the page URL; it carries the URL itself only when that target
 passed public-target validation, so credentials and private targets never appear in it. Refusal

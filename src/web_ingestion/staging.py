@@ -72,6 +72,16 @@ class StageStore:
             encoding="utf-8",
         )
 
+    def has_duplicate(self, digest: str) -> bool:
+        for path in self.staging_dir.glob("*.json") if self.staging_dir.exists() else ():
+            try:
+                record = json.loads(path.read_text(encoding="utf-8"))
+            except OSError, json.JSONDecodeError:
+                continue
+            if record.get("content_sha256") == digest:
+                return True
+        return False
+
     def stage(self, record: dict[str, Any]) -> Path:
         validate_stage_record(record)
         persisted = dict(record)

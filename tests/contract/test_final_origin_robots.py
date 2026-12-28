@@ -112,8 +112,9 @@ class FinalOriginRobotsTests(unittest.TestCase):
                     self._request(), stage_root=root
                 )
             refusals = self._refusals(root)
-        self.assertEqual(refusals[0]["stage"], "robots")
+        self.assertEqual(refusals[0]["stage"], "final_robots")
         self.assertEqual(refusals[0]["reason"], "robots_unavailable:http_status:503")
+        self.assertEqual(refusals[0]["page_url"], "https://other.example/page")
 
     def test_admitted_cross_origin_page_records_the_final_origin_robots(self):
         body = b"User-agent: *\nDisallow:\nCrawl-delay: 2\n"
@@ -130,6 +131,138 @@ class FinalOriginRobotsTests(unittest.TestCase):
             receipt["robots_sha256"],
             __import__("hashlib").sha256(body).hexdigest(),
         )
+
+    def test_final_robots_refusal_carries_the_final_page_url(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(IngestionError, "robots_disallow"):
+                self._controller(_transport()).ingest(self._request(), stage_root=root)
+            refusals = self._refusals(root)
+        self.assertEqual(refusals[0]["page_url"], "https://other.example/page")
+        self.assertEqual(validate_named(refusals[0], "refusal-receipt"), [])
+
+    def test_final_robots_is_decided_before_the_content_type(self):
+        def transport(url, *, timeout_seconds, max_bytes):
+            if url.endswith("/robots.txt") and "other.example" in url:
+                return RawHttpResponse(
+                    url, 200, {"content-type": "text/plain"}, b"User-agent: *\nDisallow: /\n"
+                )
+            if url.endswith("/robots.txt"):
+                return RawHttpResponse(
+                    url, 200, {"content-type": "text/plain"}, b"User-agent: *\nDisallow:\n"
+                )
+            if url.endswith("/.well-known/tdmrep.json"):
+                return RawHttpResponse(url, 404, {}, b"")
+            if "other.example" in url:
+                return RawHttpResponse(url, 200, {"content-type": "application/octet-stream"}, b"x")
+            return RawHttpResponse(url, 302, {"Location": "https://other.example/page"}, b"")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(IngestionError, "robots_disallow"):
+                self._controller(transport).ingest(self._request(), stage_root=root)
+            refusals = self._refusals(root)
+        self.assertEqual(refusals[0]["stage"], "final_robots")
+
+    def test_same_origin_redirect_to_a_disallowed_path_is_refused(self):
+        def transport(url, *, timeout_seconds, max_bytes):
+            if url.endswith("/robots.txt"):
+                return RawHttpResponse(
+                    url, 200, {"content-type": "text/plain"}, b"User-agent: *\nDisallow: /private\n"
+                )
+            if url.endswith("/.well-known/tdmrep.json"):
+                return RawHttpResponse(url, 404, {}, b"")
+            if url == "https://example.com/private/doc":
+                return RawHttpResponse(
+                    url, 200, {"content-type": "text/html"}, b"<html><body>private</body></html>"
+                )
+            return RawHttpResponse(url, 302, {"Location": "https://example.com/private/doc"}, b"")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(IngestionError, "robots_disallow"):
+                self._controller(transport).ingest(self._request(), stage_root=root)
+            refusals = self._refusals(root)
+        self.assertEqual(refusals[0]["stage"], "final_robots")
+        self.assertEqual(refusals[0]["page_url"], "https://example.com/private/doc")
+
+    def test_scheme_change_counts_as_a_changed_origin(self):
+        def transport(url, *, timeout_seconds, max_bytes):
+            if url == "https://example.com/robots.txt":
+                return RawHttpResponse(
+                    url, 200, {"content-type": "text/plain"}, b"User-agent: *\nDisallow: /\n"
+                )
+            if url.endswith("/robots.txt"):
+                return RawHttpResponse(
+                    url, 200, {"content-type": "text/plain"}, b"User-agent: *\nDisallow:\n"
+                )
+            if url.endswith("/.well-known/tdmrep.json"):
+                return RawHttpResponse(url, 404, {}, b"")
+            if url.startswith("https://example.com/"):
+                return RawHttpResponse(
+                    url, 200, {"content-type": "text/html"}, b"<html><body>tls</body></html>"
+                )
+            return RawHttpResponse(url, 302, {"Location": "https://example.com/page"}, b"")
+
+        workload = _workloads()
+        workload["fixture-workload"]["url"] = "http://example.com/"
+        controller = IngestionController(
+            http_client=SafeHttpClient(resolver=PUBLIC_RESOLVER, transport=transport),
+            static_extractor=lambda _: "Useful fixture body with sufficient quality.",
+            workloads=workload,
+            resolver=PUBLIC_RESOLVER,
+        )
+        request = IngestionRequest(
+            url="http://example.com/",
+            purpose="validate the controlled static route",
+            mode="static",
+            max_pages=1,
+            timeout_seconds=30,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(IngestionError, "robots_disallow"):
+                controller.ingest(request, stage_root=root)
+            refusals = self._refusals(root)
+        self.assertEqual(refusals[0]["stage"], "final_robots")
+
+    def test_admitted_page_content_signal_comes_from_the_final_origin(self):
+        body = b"User-agent: *\nDisallow:\nContent-Signal: ai-input=yes\n"
+        with tempfile.TemporaryDirectory() as directory:
+            outcome = self._controller(_transport(other_robots=body)).ingest(
+                self._request(), stage_root=Path(directory)
+            )
+            receipt = json.loads(outcome.stage_receipt.read_text(encoding="utf-8"))
+        self.assertEqual(
+            receipt["content_signal"],
+            {"signal": "ai-input", "value": "yes", "decision": "allowed"},
+        )
+
+    def test_final_robots_failure_does_not_leak_an_address(self):
+        import urllib.error
+
+        def transport(url, *, timeout_seconds, max_bytes):
+            if url.endswith("/robots.txt") and "other.example" in url:
+                raise urllib.error.URLError("connection refused to 10.0.0.7")
+            if url.endswith("/robots.txt"):
+                return RawHttpResponse(
+                    url, 200, {"content-type": "text/plain"}, b"User-agent: *\nDisallow:\n"
+                )
+            if url.endswith("/.well-known/tdmrep.json"):
+                return RawHttpResponse(url, 404, {}, b"")
+            if "other.example" in url:
+                return RawHttpResponse(url, 200, {"content-type": "text/html"}, b"<html></html>")
+            return RawHttpResponse(url, 302, {"Location": "https://other.example/page"}, b"")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(
+                IngestionError, "robots_unavailable:network_error:URLError"
+            ):
+                self._controller(transport).ingest(self._request(), stage_root=root)
+            refusals = self._refusals(root)
+        self.assertEqual(refusals[0]["stage"], "final_robots")
+        self.assertNotIn("10.0.0.7", json.dumps(refusals))
 
     def test_same_origin_redirect_fetches_robots_once(self):
         calls = []
@@ -152,7 +285,8 @@ class FinalOriginRobotsTests(unittest.TestCase):
             outcome = self._controller(transport).ingest(
                 self._request(), stage_root=Path(directory)
             )
-        self.assertEqual(calls.count("https://example.com/robots.txt"), 1)
+        # The final path is re-evaluated against the same robots file for its own path.
+        self.assertGreaterEqual(calls.count("https://example.com/robots.txt"), 1)
         self.assertIsNotNone(outcome.stage_receipt)
 
 

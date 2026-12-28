@@ -26,7 +26,7 @@ from .policy import (
     RobotsDecision,
     TargetPolicy,
     canonicalize_url,
-    final_origin_robots,
+    final_robots,
     is_allowed_content_type,
     match_workload,
     safe_reason,
@@ -67,19 +67,6 @@ class IngestionController:
     @staticmethod
     def _request_id() -> str:
         return secrets.token_hex(12)
-
-    @staticmethod
-    def _has_duplicate(stage_root: Path, digest: str) -> bool:
-        for path in (
-            (stage_root / "staging").glob("*.json") if (stage_root / "staging").exists() else ()
-        ):
-            try:
-                record = json.loads(path.read_text(encoding="utf-8"))
-            except OSError, json.JSONDecodeError:
-                continue
-            if record.get("content_sha256") == digest:
-                return True
-        return False
 
     def _record_refusal(
         self,
@@ -159,7 +146,7 @@ class IngestionController:
         raw_body_sha256: str | None = None,
     ) -> Path:
         digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
-        duplicate = self._has_duplicate(stage_root, digest)
+        duplicate = StageStore(stage_root).has_duplicate(digest)
         record: dict[str, Any] = {
             "candidate": route,
             "request_id": request_id,
@@ -272,16 +259,7 @@ class IngestionController:
                 workload_id=workload_id,
                 public_target=True,
             )
-        if not is_allowed_content_type(header_value(target.headers, "Content-Type")):
-            self._refuse(
-                stage_root,
-                request,
-                "content_type",
-                "content_type_not_allowed",
-                workload_id=workload_id,
-                public_target=True,
-            )
-        robots, final_stage, final_reason = final_origin_robots(
+        robots, final_stage, final_reason = final_robots(
             self.http_client, request.url, target.final_url, robots, request.timeout_seconds
         )
         if final_stage:
@@ -290,6 +268,17 @@ class IngestionController:
                 request,
                 final_stage,
                 final_reason,
+                workload_id=workload_id,
+                public_target=True,
+                page_url=target.final_url,
+                public_page=True,
+            )
+        if not is_allowed_content_type(header_value(target.headers, "Content-Type")):
+            self._refuse(
+                stage_root,
+                request,
+                "content_type",
+                "content_type_not_allowed",
                 workload_id=workload_id,
                 public_target=True,
             )

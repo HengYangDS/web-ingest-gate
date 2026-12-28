@@ -14,8 +14,11 @@ robots.txt disallows everything (admitted).
   `preflight` fetches and evaluates the final origin's robots.txt (with `Content-Signal`) and
   refuses under `robots` or `content_signal` if it denies; the admitted receipt records that
   final robots decision, its digest and the crawl delay instead of the requested origin's.
-- A robots or content-signal refusal at the final origin adds the `final_robots` and
-  `final_content_signal` refusal stages; a fetch failure is refused under `robots`.
+- A robots or content-signal refusal at the final URL adds the `final_robots` and
+  `final_content_signal` refusal stages, with the final URL recorded as `page_url`; a robots
+  fetch failure at the final URL is refused under `final_robots`.
+- The final-URL robots check runs before the media-type check, and also applies to a same-origin
+  redirect to a different path and to a scheme change.
 - The TDM file of the final origin is already fetched after a cross-origin redirect.
   No receipt field or schema shape changes beyond the two new refusal stage names.
 

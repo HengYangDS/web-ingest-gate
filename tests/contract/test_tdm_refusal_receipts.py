@@ -104,6 +104,7 @@ class TdmRefusalReceiptTests(unittest.TestCase):
                 ("robots", "https://example.com/"),
                 ("tdm", "https://example.com/"),
                 ("fetch", "https://example.com/"),
+                ("robots", "https://example.com/final"),
             ],
         )
         self.assertEqual(refusals[0]["stage"], "tdm")
