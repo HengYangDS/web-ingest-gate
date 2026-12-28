@@ -86,7 +86,7 @@ class TransportFailureRefusalTests(unittest.TestCase):
         import urllib.error
 
         def transport(url, *, timeout_seconds, max_bytes):
-            raise urllib.error.URLError("connection refused")
+            raise urllib.error.URLError("connection refused to 10.0.0.7")
 
         controller = self._controller(transport)
         with tempfile.TemporaryDirectory() as directory:
