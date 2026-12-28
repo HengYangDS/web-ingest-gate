@@ -48,6 +48,8 @@ RECEIPT_FIELDS = (
     "robots_sha256",
     "crawl_delay_seconds",
     "content_signal",
+    "tdm_reservation",
+    "tdm_sha256",
     "policy_decision",
     "policy_reason",
     "policy_version",
@@ -116,6 +118,11 @@ def assert_receipt(path: Path, *, route: str, status: str, discovered: int) -> d
     _require(
         isinstance(content_signal, dict) and content_signal.get("decision") == "allowed",
         "receipt was not content-signal admitted",
+    )
+    tdm_reservation = record.get("tdm_reservation")
+    _require(
+        isinstance(tdm_reservation, dict) and tdm_reservation.get("decision") == "allowed",
+        "receipt was not tdm-reservation admitted",
     )
     _require(
         record.get("dedupe_decision") == ("duplicate" if status == "duplicate" else "unique"),

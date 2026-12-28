@@ -292,6 +292,8 @@ class VerifyReceiptTests(unittest.TestCase):
             "robots_sha256": "b" * 64,
             "crawl_delay_seconds": 0.0,
             "content_signal": {"signal": "ai-input", "value": "unspecified", "decision": "allowed"},
+            "tdm_reservation": {"value": "unspecified", "source": "none", "decision": "allowed"},
+            "tdm_sha256": hashlib.sha256(b"").hexdigest(),
             "policy_decision": "admitted",
             "policy_reason": "authorized_workload:static-example-domain",
             "policy_version": declarations.policy_version(),

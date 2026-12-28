@@ -20,6 +20,9 @@
       "respect_no": true
     }
   },
+  "tdm": {
+    "respect_reservation": true
+  },
   "content": {
     "allowed_media_types": ["text/html", "text/plain", "text/markdown"],
     "persist_raw_body": false,

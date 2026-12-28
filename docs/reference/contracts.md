@@ -17,16 +17,36 @@ per-mode page limits. Every receipt records `policy_version`, the SHA-256 digest
 declarations.
 
 Admission runs in order: target validation; allowlist match; robots.txt fetch and evaluation for
-the requested URL, including the `Content-Signal` directive; the page request with every redirect
-hop validated; media type. Robots is decided before the page is fetched, and the receipt records
-the decision, its reason, the SHA-256 of the robots.txt bytes and the crawl delay. The gate reads
+the requested URL, including the `Content-Signal` directive; the TDM reservation file of the
+requested URL's origin; the page request with every redirect hop validated; media type; the TDM
+reservation header and HTML meta of the fetched response. Robots is decided before the page is
+fetched, and the receipt records the decision, its reason, the SHA-256 of the robots.txt bytes and
+the crawl delay. The gate reads
 `Content-Signal` (search, ai-input, ai-train; yes or no) from the robots.txt group that applies to
 its user agent, specific groups before `*`; `ingestion-policy.json` declares the signal it answers
 to (`ai-input`) and that a `no` refuses (`respect_no`). A refused signal at preflight writes a refusal receipt
 under `content_signal` before the page is fetched; a crawl page's refused signal writes
 `page_content_signal` before that page is staged, after the adapter has fetched it. Every staged
 receipt records `content_signal` with the signal name, the value (`yes`, `no` or `unspecified`) and
-the decision (`allowed`). Browser and crawl requests are admitted page by page:
+the decision (`allowed`).
+
+The W3C TDM Reservation Protocol is read in its processing order: the origin's
+`/.well-known/tdmrep.json` array is matched against the requested URL path (first matching rule in
+array order, `*` wildcard, trailing `$` anchor, otherwise a prefix; case-sensitive), then a
+`tdm-reservation` response header supersedes the file value and an HTML
+`<meta name="tdm-reservation" content="...">` element supersedes the header. A value is `1` or `0`;
+an absent value never resets an earlier one and any other value is treated as unset. A value of `1`
+refuses admission when `ingestion-policy.json` declares `tdm.respect_reservation: true`: under
+`tdm` before the page is fetched (file, or the header and meta after it) or under `page_tdm` for a
+crawl page whose origin file reserves its path. A 404 file is treated as an empty file; any other
+failure to fetch it refuses under `tdm` (`tdm_unavailable:...`). Every staged receipt records
+`tdm_reservation` with the value (`1`, `0` or `unspecified`), the deciding source (`file`,
+`header`, `meta` or `none`) and the decision (`allowed`), and `tdm_sha256`, the SHA-256 of the
+`tdmrep.json` bytes read. The `tdm-policy` ODRL document is not fetched. A browser or crawl page
+reuses the preflight decision when its URL is the fetched final URL; another page applies only the
+file rule of its own origin because the Firecrawl adapter returns no response headers or HTML.
+
+Browser and crawl requests are admitted page by page:
 each page returned by the adapter is validated for target and robots on its own URL, an admitted
 page is staged as its own receipt with `page_index` and `pages_discovered`, and a denied page
 writes a refusal receipt. Extracted page content is recorded as `text/markdown`; `application/pdf`
@@ -41,9 +61,9 @@ bytes the static extractor read. Browser and crawl receipts omit it: their extra
 from the Firecrawl adapter's text, not from the preflight response bytes the controller held, so
 no raw digest names their source. `content_sha256` names the extracted content on every route.
 
-Every admission refusal (target, allowlist, robots, content signal, transport, content type,
-extraction, page budget, handler, page, page target, page robots, page content signal) writes a
-signed, body-redacted refusal receipt
+Every admission refusal (target, allowlist, robots, content signal, tdm, transport, content type,
+extraction, page budget, handler, page, page target, page robots, page content signal, page tdm)
+writes a signed, body-redacted refusal receipt
 under `<stage-root>/refusals/` before the request is refused. A refusal receipt always carries the
 SHA-256 of the requested URL and of the page URL; it carries the URL itself only when that target
 passed public-target validation, so credentials and private targets never appear in it. Refusal

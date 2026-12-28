@@ -63,6 +63,16 @@ def content_signal() -> dict[str, Any]:
     return {"signal": signal, "respect_no": respect_no}
 
 
+def tdm() -> dict[str, Any]:
+    declaration = ingestion_policy().get("tdm")
+    if not isinstance(declaration, dict):
+        raise DeclarationError("ingestion policy declares no tdm policy")
+    respect = declaration.get("respect_reservation")
+    if not isinstance(respect, bool):
+        raise DeclarationError("tdm respect_reservation must be a boolean")
+    return {"respect_reservation": respect}
+
+
 def allowed_media_types() -> frozenset[str]:
     return frozenset(str(item) for item in ingestion_policy()["content"]["allowed_media_types"])
 

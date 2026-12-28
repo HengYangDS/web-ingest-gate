@@ -181,6 +181,7 @@ class _FakeHttpClient:
             None,
             "c" * 64,
         )
+        self.tdm_text = "[]"
         self.response = HttpFetch(
             requested_url="https://example.com/",
             final_url="https://example.com/final",
@@ -196,6 +197,12 @@ class _FakeHttpClient:
     def fetch_robots(self, url: str, *, timeout_seconds: float):
         self.calls.append(("robots", url))
         return self.robots
+
+    def fetch_tdm(self, url: str, *, timeout_seconds: float):
+        from web_ingestion.policy import TdmSource
+
+        self.calls.append(("tdm", url))
+        return TdmSource(self.tdm_text, "d" * 64)
 
     def fetch(self, url: str, *, timeout_seconds: float, max_bytes: int):
         self.calls.append(("fetch", url))
@@ -281,6 +288,11 @@ class ControllerReceiptTests(unittest.TestCase):
             persisted["content_signal"],
             {"signal": "ai-input", "value": "unspecified", "decision": "allowed"},
         )
+        self.assertEqual(
+            persisted["tdm_reservation"],
+            {"value": "unspecified", "source": "none", "decision": "allowed"},
+        )
+        self.assertEqual(persisted["tdm_sha256"], "d" * 64)
         self.assertEqual(len(persisted["policy_version"]), 64)
         self.assertEqual(persisted["page_index"], 0)
         self.assertIn("issuer_key_id", persisted)

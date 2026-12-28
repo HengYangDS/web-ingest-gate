@@ -13,7 +13,7 @@ from urllib.parse import urljoin, urlsplit
 import certifi
 
 from .contracts import HttpFetch, IngestionError, RawHttpResponse
-from .policy import TargetPolicy, evaluate_robots, ingestion_agent, validate_target
+from .policy import TargetPolicy, TdmSource, evaluate_robots, ingestion_agent, validate_target
 
 
 def default_transport(url: str, *, timeout_seconds: float, max_bytes: int) -> RawHttpResponse:
@@ -111,4 +111,18 @@ class SafeHttpClient:
             url,
             user_agent=agent,
             source_digest=hashlib.sha256(response.body).hexdigest(),
+        )
+
+    def fetch_tdm(self, url: str, *, timeout_seconds: float) -> TdmSource:
+        parts = urlsplit(url)
+        tdm_url = f"{parts.scheme}://{parts.netloc}/.well-known/tdmrep.json"
+        try:
+            response = self.fetch(tdm_url, timeout_seconds=timeout_seconds, max_bytes=256 * 1024)
+        except IngestionError as exc:
+            if str(exc) == "http_status:404":
+                return TdmSource("", hashlib.sha256(b"").hexdigest())
+            raise IngestionError(f"tdm_unavailable:{exc}") from exc
+        return TdmSource(
+            response.body.decode("utf-8", errors="replace"),
+            hashlib.sha256(response.body).hexdigest(),
         )
