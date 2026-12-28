@@ -23,10 +23,13 @@ the response header and the HTML meta element, in that processing order.
 
 ## Decision
 
-- `ingestion-policy.json` declares `tdm.respect_reservation: true`; a reservation of `1` refuses
-  admission under `tdm` at preflight (file before the page fetch, then the response header and HTML
-  meta) and under `page_tdm` for a browser or crawl page whose origin file reserves its path. A
-  missing file (404) is an empty file; another fetch failure refuses under `tdm`.
+- `ingestion-policy.json` declares `tdm.respect_reservation: true`; a reservation of `1` in the
+  final value refuses admission under `tdm` at preflight and under `page_tdm` for a browser or
+  crawl page whose origin file reserves its path. The final value folds, in order, the origin file
+  matched against the final URL path, the `tdm-reservation` header of every response hop, and the
+  HTML meta. A missing file (404) is an empty file; another fetch failure refuses under `tdm` and
+  `page_tdm`. With `respect_reservation: false` the file is not fetched and admission is not
+  refused.
 - Every staged and promotion receipt records `tdm_reservation` (value `1`, `0` or `unspecified`;
   source `file`, `header`, `meta` or `none`; decision `allowed`) and `tdm_sha256`, the digest of the
   `tdmrep.json` bytes read. Promotion refuses a record whose decision is not allowed.

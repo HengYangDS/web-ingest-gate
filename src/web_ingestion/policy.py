@@ -4,14 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import ipaddress
-import json
 import posixpath
-import re
 import socket
 import urllib.robotparser
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from html.parser import HTMLParser
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from . import declarations
@@ -257,112 +254,6 @@ def evaluate_robots(
         signal_name,
         signal_value,
         signal_allowed,
-    )
-
-
-@dataclass(frozen=True)
-class TdmSource:
-    text: str
-    digest: str
-
-
-@dataclass(frozen=True)
-class TdmDecision:
-    allowed: bool
-    value: str
-    source: str
-    source_digest: str = ""
-
-
-def _tdm_pattern_matches(pattern: str, path: str) -> bool:
-    anchored = pattern.endswith("$")
-    body = pattern[:-1] if anchored else pattern
-    regex = "".join(".*" if char == "*" else re.escape(char) for char in body)
-    return re.match(f"^{regex}{'$' if anchored else ''}", path) is not None
-
-
-def _tdm_reservation_value(raw: object) -> str | None:
-    if type(raw) is int and raw in (0, 1):
-        return str(raw)
-    return None
-
-
-def _tdm_file_value(tdm_text: str, path: str) -> str | None:
-    try:
-        document = json.loads(tdm_text)
-    except json.JSONDecodeError:
-        return None
-    if not isinstance(document, list):
-        return None
-    for rule in document:
-        if not isinstance(rule, dict):
-            continue
-        location = rule.get("location")
-        if not isinstance(location, str) or not _tdm_pattern_matches(location, path):
-            continue
-        # The first matching rule is the most specific; a protocol-error value leaves it unset.
-        return _tdm_reservation_value(rule.get("tdm-reservation"))
-    return None
-
-
-def _tdm_header_value(headers: Mapping[str, str]) -> str | None:
-    for key, raw in headers.items():
-        if key.lower() == "tdm-reservation":
-            value = str(raw).strip()
-            return value if value in {"0", "1"} else None
-    return None
-
-
-class _TdmMetaParser(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__()
-        self.values: list[str] = []
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag.lower() != "meta":
-            return
-        attributes = {name.lower(): value for name, value in attrs if name}
-        if (attributes.get("name") or "").lower() != "tdm-reservation":
-            return
-        self.values.append((attributes.get("content") or "").strip())
-
-
-def _tdm_meta_value(html: str) -> str | None:
-    parser = _TdmMetaParser()
-    parser.feed(html)
-    for value in parser.values:
-        if value in {"0", "1"}:
-            return value
-    return None
-
-
-def evaluate_tdm(
-    tdm_text: str,
-    url: str,
-    *,
-    headers: Mapping[str, str] | None = None,
-    html: str | None = None,
-    content_type: str | None = None,
-    source_digest: str | None = None,
-) -> TdmDecision:
-    path = urlsplit(url).path or "/"
-    value = _tdm_file_value(tdm_text, path)
-    source = "file" if value is not None else "none"
-    if headers is not None:
-        header = _tdm_header_value(headers)
-        if header is not None:
-            value, source = header, "header"
-    if html is not None and (content_type or "").split(";", 1)[0].strip().lower() == "text/html":
-        meta = _tdm_meta_value(html)
-        if meta is not None:
-            value, source = meta, "meta"
-    decided = value or "unspecified"
-    respect = declarations.tdm()["respect_reservation"]
-    return TdmDecision(
-        allowed=not (respect and decided == "1"),
-        value=decided,
-        source=source,
-        source_digest=source_digest or hashlib.sha256(tdm_text.encode("utf-8")).hexdigest(),
     )
 
 

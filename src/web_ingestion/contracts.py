@@ -56,6 +56,7 @@ class HttpFetch:
     headers: dict[str, str]
     body: bytes
     redirect_chain: tuple[str, ...]
+    hop_headers: tuple[dict[str, str], ...] = ()
 
 
 @dataclass(frozen=True)

@@ -30,21 +30,24 @@ under `content_signal` before the page is fetched; a crawl page's refused signal
 receipt records `content_signal` with the signal name, the value (`yes`, `no` or `unspecified`) and
 the decision (`allowed`).
 
-The W3C TDM Reservation Protocol is read in its processing order: the origin's
-`/.well-known/tdmrep.json` array is matched against the requested URL path (first matching rule in
-array order, `*` wildcard, trailing `$` anchor, otherwise a prefix; case-sensitive), then a
-`tdm-reservation` response header supersedes the file value and an HTML
-`<meta name="tdm-reservation" content="...">` element supersedes the header. A value is `1` or `0`;
-an absent value never resets an earlier one and any other value is treated as unset. A value of `1`
-refuses admission when `ingestion-policy.json` declares `tdm.respect_reservation: true`: under
-`tdm` before the page is fetched (file, or the header and meta after it) or under `page_tdm` for a
-crawl page whose origin file reserves its path. A 404 file is treated as an empty file; any other
-failure to fetch it refuses under `tdm` (`tdm_unavailable:...`). Every staged receipt records
-`tdm_reservation` with the value (`1`, `0` or `unspecified`), the deciding source (`file`,
-`header`, `meta` or `none`) and the decision (`allowed`), and `tdm_sha256`, the SHA-256 of the
-`tdmrep.json` bytes read. The `tdm-policy` ODRL document is not fetched. A browser or crawl page
-reuses the preflight decision when its URL is the fetched final URL; another page applies only the
-file rule of its own origin because the Firecrawl adapter returns no response headers or HTML.
+The W3C TDM Reservation Protocol is read in its processing order. The origin's
+`/.well-known/tdmrep.json` is fetched before the page, and once the page is fetched its final URL
+path is matched against the file (first matching rule in array order; `*` wildcard, trailing `$`
+anchor, otherwise a prefix; case-sensitive; percent-encoded unreserved characters unencoded and
+dot segments resolved before matching; a pattern's `%XX` names that literal character). A
+`tdm-reservation` header of every response received, in hop order, then supersedes the file value,
+and an HTML `<meta name="tdm-reservation" content="...">` element supersedes the headers. A value
+is `1` or `0`; an absent value never resets an earlier one and any other value is treated as unset.
+When `ingestion-policy.json` declares `tdm.respect_reservation: true`, a final value of `1` refuses
+admission under `tdm`; a cross-origin redirect fetches the final origin's file, and a file fetch
+failure other than 404 refuses under `tdm` (`tdm_unavailable:...`). A 404 file is treated as an
+empty file. A browser or crawl page whose URL is the fetched final URL reuses the preflight
+decision; another page fetches its own origin's file first and applies the file rule only,
+refusing under `page_tdm`, because the Firecrawl adapter returns no response headers or HTML.
+When `respect_reservation` is false the file is not fetched and admission is not refused. Every
+staged receipt records `tdm_reservation` with the value (`1`, `0` or `unspecified`), the deciding
+source (`file`, `header`, `meta` or `none`) and the decision (`allowed`), and `tdm_sha256`, the
+SHA-256 of the `tdmrep.json` bytes read. The `tdm-policy` ODRL document is not fetched.
 
 Browser and crawl requests are admitted page by page:
 each page returned by the adapter is validated for target and robots on its own URL, an admitted

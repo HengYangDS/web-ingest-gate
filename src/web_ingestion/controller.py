@@ -22,13 +22,12 @@ from .contracts import (
 from .policy import (
     RobotsDecision,
     TargetPolicy,
-    TdmDecision,
     canonicalize_url,
-    evaluate_tdm,
     is_allowed_content_type,
     validate_target,
 )
 from .staging import StageStore, utc_now
+from .tdm import TdmDecision, empty_tdm, final_tdm_decision, page_tdm_decision
 from .transport import SafeHttpClient
 
 Resolved = Callable[[str], Iterable[str]]
@@ -264,24 +263,22 @@ class IngestionController:
                 workload_id=workload_id,
                 public_target=True,
             )
-        try:
-            tdm_source = self.http_client.fetch_tdm(
-                request.url, timeout_seconds=min(15.0, request.timeout_seconds)
-            )
-        except IngestionError as exc:
-            self._refuse(
-                stage_root, request, "tdm", str(exc), workload_id=workload_id, public_target=True
-            )
-        tdm = evaluate_tdm(tdm_source.text, request.url, source_digest=tdm_source.digest)
-        if not tdm.allowed:
-            self._refuse(
-                stage_root,
-                request,
-                "tdm",
-                f"tdm_reserved:{tdm.source}",
-                workload_id=workload_id,
-                public_target=True,
-            )
+        respect_tdm = declarations.tdm()["respect_reservation"]
+        tdm = empty_tdm()
+        if respect_tdm:
+            try:
+                tdm_source = self.http_client.fetch_tdm(
+                    request.url, timeout_seconds=min(15.0, request.timeout_seconds)
+                )
+            except IngestionError as exc:
+                self._refuse(
+                    stage_root,
+                    request,
+                    "tdm",
+                    str(exc),
+                    workload_id=workload_id,
+                    public_target=True,
+                )
         try:
             target = self.http_client.fetch(
                 request.url, timeout_seconds=request.timeout_seconds, max_bytes=MAX_RESPONSE_BYTES
@@ -304,23 +301,29 @@ class IngestionController:
                 workload_id=workload_id,
                 public_target=True,
             )
-        tdm = evaluate_tdm(
-            tdm_source.text,
-            request.url,
-            headers=target.headers,
-            html=target.body.decode("utf-8", errors="replace"),
-            content_type=target.headers.get("Content-Type"),
-            source_digest=tdm_source.digest,
-        )
-        if not tdm.allowed:
-            self._refuse(
-                stage_root,
-                request,
-                "tdm",
-                f"tdm_reserved:{tdm.source}",
-                workload_id=workload_id,
-                public_target=True,
-            )
+        if respect_tdm:
+            try:
+                tdm = final_tdm_decision(
+                    self.http_client, request.url, target, tdm_source, request.timeout_seconds
+                )
+            except IngestionError as exc:
+                self._refuse(
+                    stage_root,
+                    request,
+                    "tdm",
+                    str(exc),
+                    workload_id=workload_id,
+                    public_target=True,
+                )
+            if not tdm.allowed:
+                self._refuse(
+                    stage_root,
+                    request,
+                    "tdm",
+                    f"tdm_reserved:{tdm.source}",
+                    workload_id=workload_id,
+                    public_target=True,
+                )
         return target, robots, tdm, workload_id
 
     def ingest(
@@ -445,13 +448,14 @@ class IngestionController:
                     public_page=True,
                 )
                 continue
-            if decision.canonical_url == canonicalize_url(target.final_url):
+            if not declarations.tdm()[
+                "respect_reservation"
+            ] or decision.canonical_url == canonicalize_url(target.final_url):
                 page_tdm = tdm
             else:
                 try:
-                    page_tdm_source = self.http_client.fetch_tdm(
-                        decision.canonical_url,
-                        timeout_seconds=min(15.0, request.timeout_seconds),
+                    page_tdm = page_tdm_decision(
+                        self.http_client, decision.canonical_url, request.timeout_seconds
                     )
                 except IngestionError as exc:
                     self._record_refusal(
@@ -465,11 +469,6 @@ class IngestionController:
                         public_page=True,
                     )
                     continue
-                page_tdm = evaluate_tdm(
-                    page_tdm_source.text,
-                    decision.canonical_url,
-                    source_digest=page_tdm_source.digest,
-                )
             if not page_tdm.allowed:
                 self._record_refusal(
                     stage_root,
