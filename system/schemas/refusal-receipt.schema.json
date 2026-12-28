@@ -41,6 +41,7 @@
         "allowlist",
         "robots",
         "content_signal",
+        "tdm",
         "transport",
         "content_type",
         "extraction",
@@ -49,7 +50,8 @@
         "page",
         "page_target",
         "page_robots",
-        "page_content_signal"
+        "page_content_signal",
+        "page_tdm"
       ]
     },
     "reason": {

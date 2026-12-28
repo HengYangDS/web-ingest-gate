@@ -2,7 +2,16 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Web Ingest Gate policy declaration",
   "type": "object",
-  "required": ["schema_version", "scope", "network", "robots", "content", "data_flow", "adapters"],
+  "required": [
+    "schema_version",
+    "scope",
+    "network",
+    "robots",
+    "tdm",
+    "content",
+    "data_flow",
+    "adapters"
+  ],
   "properties": {
     "schema_version": { "type": "string", "const": "web-ingestion-policy-v1" },
     "scope": { "type": "string" },
@@ -22,6 +31,14 @@
           "additionalProperties": false
         }
       }
+    },
+    "tdm": {
+      "type": "object",
+      "required": ["respect_reservation"],
+      "properties": {
+        "respect_reservation": { "type": "boolean" }
+      },
+      "additionalProperties": false
     },
     "content": { "type": "object" },
     "data_flow": { "type": "object" },

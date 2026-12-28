@@ -226,6 +226,8 @@ def _staged_record(**overrides):
         "robots_sha256": "b" * 64,
         "crawl_delay_seconds": 0.0,
         "content_signal": {"signal": "ai-input", "value": "unspecified", "decision": "allowed"},
+        "tdm_reservation": {"value": "unspecified", "source": "none", "decision": "allowed"},
+        "tdm_sha256": hashlib.sha256(b"").hexdigest(),
         "policy_decision": "admitted",
         "policy_reason": "authorized_workload:static-example-domain",
         "policy_version": declarations.policy_version(),
@@ -359,6 +361,159 @@ class StagingPromotionTests(unittest.TestCase):
             again = load_or_create_issuer(root)
             self.assertEqual(first.key_id, again.key_id)
             self.assertTrue((root / "ed25519.pub.pem").is_file())
+
+
+class TdmPolicyTests(unittest.TestCase):
+    def test_file_rule_reserves_the_matching_path_and_allows_another_path(self):
+        from web_ingestion.policy import evaluate_tdm
+
+        rules = json.dumps(
+            [
+                {"location": "/directory-a/", "tdm-reservation": 1},
+                {"location": "/directory-b/images/*.jpg", "tdm-reservation": 1},
+            ]
+        )
+        reserved = evaluate_tdm(rules, "https://example.com/directory-a/page")
+        allowed = evaluate_tdm(rules, "https://example.com/directory-b/html/page")
+        image = evaluate_tdm(rules, "https://example.com/directory-b/images/pic.jpg")
+
+        self.assertFalse(reserved.allowed)
+        self.assertEqual((reserved.value, reserved.source), ("1", "file"))
+        self.assertTrue(allowed.allowed)
+        self.assertEqual((allowed.value, allowed.source), ("unspecified", "none"))
+        self.assertFalse(image.allowed)
+
+    def test_first_matching_rule_wins_in_array_order(self):
+        from web_ingestion.policy import evaluate_tdm
+
+        rules = json.dumps(
+            [
+                {"location": "/a/", "tdm-reservation": 1},
+                {"location": "/a/b/", "tdm-reservation": 0},
+            ]
+        )
+        decision = evaluate_tdm(rules, "https://example.com/a/b/page")
+
+        self.assertFalse(decision.allowed)
+        self.assertEqual(decision.source, "file")
+
+    def test_end_anchor_and_case_sensitive_matching(self):
+        from web_ingestion.policy import evaluate_tdm
+
+        rules = json.dumps([{"location": "/exact$", "tdm-reservation": 1}])
+
+        self.assertFalse(evaluate_tdm(rules, "https://example.com/exact").allowed)
+        self.assertTrue(evaluate_tdm(rules, "https://example.com/exact/more").allowed)
+        self.assertTrue(evaluate_tdm(rules, "https://example.com/Exact").allowed)
+
+    def test_a_protocol_error_value_leaves_the_match_unset(self):
+        from web_ingestion.policy import evaluate_tdm
+
+        rules = json.dumps(
+            [
+                {"location": "/a/", "tdm-reservation": 2},
+                {"location": "/a/b/", "tdm-reservation": 1},
+            ]
+        )
+        decision = evaluate_tdm(rules, "https://example.com/a/b/page")
+
+        self.assertTrue(decision.allowed)
+        self.assertEqual((decision.value, decision.source), ("unspecified", "none"))
+
+    def test_malformed_or_non_array_file_is_unset(self):
+        from web_ingestion.policy import evaluate_tdm
+
+        for text in ("{not json", '{"location": "/", "tdm-reservation": 1}', "[]", ""):
+            decision = evaluate_tdm(text, "https://example.com/")
+            self.assertTrue(decision.allowed)
+            self.assertEqual(decision.source, "none")
+
+    def test_header_supersedes_file_and_meta_supersedes_header(self):
+        from web_ingestion.policy import evaluate_tdm
+
+        rules = json.dumps([{"location": "/", "tdm-reservation": 1}])
+        header = evaluate_tdm(rules, "https://example.com/page", headers={"TDM-Reservation": "0"})
+        meta_html = '<html><head><meta name="tdm-reservation" content="1"></head></html>'
+        meta = evaluate_tdm(
+            rules,
+            "https://example.com/page",
+            headers={"tdm-reservation": "0"},
+            html=meta_html,
+            content_type="text/html; charset=utf-8",
+        )
+
+        self.assertTrue(header.allowed)
+        self.assertEqual((header.value, header.source), ("0", "header"))
+        self.assertFalse(meta.allowed)
+        self.assertEqual((meta.value, meta.source), ("1", "meta"))
+
+    def test_absence_does_not_reset_and_invalid_later_value_keeps_the_earlier_one(self):
+        from web_ingestion.policy import evaluate_tdm
+
+        rules = json.dumps([{"location": "/", "tdm-reservation": 1}])
+        no_reset = evaluate_tdm(rules, "https://example.com/page", headers={})
+        invalid_header = evaluate_tdm(
+            rules, "https://example.com/page", headers={"tdm-reservation": "yes"}
+        )
+        invalid_meta = evaluate_tdm(
+            rules,
+            "https://example.com/page",
+            headers={"tdm-reservation": "0"},
+            html='<meta name="tdm-reservation" content="2">',
+            content_type="text/html",
+        )
+        plain_text = evaluate_tdm(
+            rules,
+            "https://example.com/page",
+            headers={"tdm-reservation": "0"},
+            html='<meta name="tdm-reservation" content="1">',
+            content_type="text/plain",
+        )
+
+        self.assertEqual((no_reset.value, no_reset.source), ("1", "file"))
+        self.assertEqual((invalid_header.value, invalid_header.source), ("1", "file"))
+        self.assertEqual((invalid_meta.value, invalid_meta.source), ("0", "header"))
+        self.assertEqual((plain_text.value, plain_text.source), ("0", "header"))
+
+    def test_a_declaration_that_does_not_respect_reservation_allows(self):
+        import json
+        from unittest import mock
+
+        from web_ingestion.policy import evaluate_tdm
+
+        rules = json.dumps([{"location": "/", "tdm-reservation": 1}])
+        with mock.patch(
+            "web_ingestion.declarations.tdm", return_value={"respect_reservation": False}
+        ):
+            decision = evaluate_tdm(rules, "https://example.com/")
+
+        self.assertTrue(decision.allowed)
+        self.assertEqual(decision.value, "1")
+
+    def test_a_mis_declared_tdm_policy_is_refused(self):
+        from unittest import mock
+
+        from web_ingestion.declarations import DeclarationError
+        from web_ingestion.policy import evaluate_tdm
+
+        with mock.patch(
+            "web_ingestion.declarations.ingestion_policy",
+            return_value={"tdm": {"respect_reservation": "yes"}},
+        ):
+            with self.assertRaisesRegex(DeclarationError, "respect_reservation"):
+                evaluate_tdm("[]", "https://example.com/")
+
+    def test_a_receipt_with_a_refused_tdm_reservation_is_not_staged(self):
+        from web_ingestion.schema import SchemaValidationError
+        from web_ingestion.staging import StageStore
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = StageStore(Path(directory))
+            record = _staged_record(
+                tdm_reservation={"value": "1", "source": "file", "decision": "refused"}
+            )
+            with self.assertRaises(SchemaValidationError):
+                store.stage(record)
 
 
 class ContentTypePolicyTests(unittest.TestCase):

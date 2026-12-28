@@ -10,6 +10,7 @@ class _FakeHttpClient:
         from web_ingestion.policy import RobotsDecision
 
         self.calls = []
+        self.tdm_text = "[]"
         self.robots = RobotsDecision(
             robots_allowed,
             "robots_allowed" if robots_allowed else "robots_disallow",
@@ -31,6 +32,12 @@ class _FakeHttpClient:
     def fetch_robots(self, url: str, *, timeout_seconds: float):
         self.calls.append(("robots", url))
         return self.robots
+
+    def fetch_tdm(self, url: str, *, timeout_seconds: float):
+        from web_ingestion.policy import TdmSource
+
+        self.calls.append(("tdm", url))
+        return TdmSource(self.tdm_text, "e" * 64)
 
     def fetch(self, url: str, *, timeout_seconds: float, max_bytes: int):
         self.calls.append(("fetch", url))

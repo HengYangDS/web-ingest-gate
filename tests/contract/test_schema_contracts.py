@@ -23,6 +23,8 @@ class SchemaContractTests(unittest.TestCase):
             "robots_sha256": "b" * 64,
             "crawl_delay_seconds": 0.0,
             "content_signal": {"signal": "ai-input", "value": "yes", "decision": "allowed"},
+            "tdm_reservation": {"value": "0", "source": "file", "decision": "allowed"},
+            "tdm_sha256": "f" * 64,
             "policy_decision": "admitted",
             "policy_reason": "authorized_workload:static-example-domain",
             "policy_version": "c" * 64,
@@ -78,6 +80,70 @@ class SchemaContractTests(unittest.TestCase):
         invalid["content_signal"]["decision"] = "refused"
         errors = validate_named(invalid, "stage-receipt")
         self.assertTrue(any("constant" in error for error in errors), errors)
+
+    def test_stage_schema_rejects_a_tdm_reservation_outside_the_contract(self):
+        from web_ingestion.schema import validate_named
+
+        invalid = copy.deepcopy(self.stage_receipt())
+        invalid["tdm_reservation"]["value"] = "reserved"
+        errors = validate_named(invalid, "stage-receipt")
+        self.assertTrue(any("tdm_reservation" in error for error in errors), errors)
+        invalid = copy.deepcopy(self.stage_receipt())
+        invalid["tdm_reservation"]["source"] = "policy"
+        errors = validate_named(invalid, "stage-receipt")
+        self.assertTrue(any("tdm_reservation" in error for error in errors), errors)
+
+    def test_stage_and_promotion_schemas_reject_a_refused_tdm_decision(self):
+        from web_ingestion.schema import validate_named
+
+        invalid = copy.deepcopy(self.stage_receipt())
+        invalid["tdm_reservation"]["decision"] = "refused"
+        errors = validate_named(invalid, "stage-receipt")
+        self.assertTrue(any("constant" in error for error in errors), errors)
+        promoted = copy.deepcopy(self.stage_receipt())
+        promoted["promotion_state"] = "promoted"
+        promoted["promoted_at"] = "2026-07-14T00:00:00+00:00"
+        promoted["tdm_reservation"]["decision"] = "refused"
+        errors = validate_named(promoted, "promotion-receipt")
+        self.assertTrue(any("constant" in error for error in errors), errors)
+
+    def test_stage_schema_rejects_an_invalid_tdm_digest(self):
+        from web_ingestion.schema import validate_named
+
+        invalid = copy.deepcopy(self.stage_receipt())
+        invalid["tdm_sha256"] = "not-a-digest"
+        errors = validate_named(invalid, "stage-receipt")
+        self.assertTrue(any("tdm_sha256" in error for error in errors), errors)
+
+    def test_refusal_schema_accepts_the_tdm_stages(self):
+        from web_ingestion.schema import validate_named
+
+        base = {
+            "refusal_id": "a" * 24,
+            "requested_url_sha256": "b" * 64,
+            "purpose": "test schema validation",
+            "mode": "static",
+            "reason": "tdm_reserved:file",
+            "decided_at": "2026-12-28T00:00:00+00:00",
+            "policy_version": "c" * 64,
+            "issuer_key_id": "d" * 64,
+            "signature": "e" * 128,
+        }
+        for stage in ("tdm", "page_tdm"):
+            self.assertEqual(validate_named({**base, "stage": stage}, "refusal-receipt"), [])
+
+    def test_policy_schema_requires_the_tdm_declaration(self):
+        import json
+        from pathlib import Path
+
+        from web_ingestion.schema import validate_named
+
+        policy_path = Path(__file__).resolve().parents[2] / "system/policies/ingestion-policy.json"
+        policy = json.loads(policy_path.read_text(encoding="utf-8"))
+        self.assertEqual(validate_named(policy, "ingestion-policy"), [])
+        del policy["tdm"]
+        errors = validate_named(policy, "ingestion-policy")
+        self.assertTrue(any("tdm" in error for error in errors), errors)
 
     def test_refusal_schema_accepts_the_content_signal_stages(self):
         from web_ingestion.schema import validate_named

@@ -1,3 +1,4 @@
+import hashlib
 import json
 import tempfile
 import threading
@@ -11,7 +12,7 @@ from unittest.mock import patch
 from web_ingestion import validation
 from web_ingestion.contracts import HttpFetch, IngestionError
 from web_ingestion.controller import IngestionController
-from web_ingestion.policy import RobotsDecision
+from web_ingestion.policy import RobotsDecision, TdmSource
 from web_ingestion.schema import load_named_schema, validate_document
 
 CLEAN = {"containers": 0, "volumes": 0, "networks": 0, "published_listener": 0}
@@ -23,6 +24,11 @@ class FakeHttpClient:
 
     def fetch_robots(self, _url, **_options):
         return RobotsDecision(True, "robots_allowed", None)
+
+    def fetch_tdm(self, _url, **_options):
+        return self.tdm_source
+
+    tdm_source = TdmSource("", hashlib.sha256(b"").hexdigest())
 
     def fetch(self, url, **_options):
         if url.startswith("http://127.0.0.1"):
@@ -140,6 +146,8 @@ class ReceiptAssertionTests(unittest.TestCase):
             "policy_decision": "admitted",
             "robots_decision": "allowed",
             "content_signal": {"signal": "ai-input", "value": "yes", "decision": "allowed"},
+            "tdm_reservation": {"value": "0", "source": "file", "decision": "allowed"},
+            "tdm_sha256": "f" * 64,
             "dedupe_decision": "unique",
             "quality": {"discovered_count": 1},
             "content_sha256": "0" * 64,

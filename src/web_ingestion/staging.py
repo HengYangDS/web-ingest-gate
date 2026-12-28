@@ -152,6 +152,9 @@ class StageStore:
         content_signal = record.get("content_signal")
         if not isinstance(content_signal, dict) or content_signal.get("decision") != "allowed":
             raise PromotionError("content signal policy must allow the record before promotion")
+        tdm_reservation = record.get("tdm_reservation")
+        if not isinstance(tdm_reservation, dict) or tdm_reservation.get("decision") != "allowed":
+            raise PromotionError("tdm reservation policy must allow the record before promotion")
         if record.get("policy_version") != declarations.policy_version():
             raise PromotionError("receipt was decided under a different policy version")
         if not is_allowed_content_type(str(record.get("content_type"))):

@@ -8,6 +8,12 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Added
 
+- The TDM Reservation Protocol is a policy input: `ingestion-policy.json` declares
+  `tdm.respect_reservation`, the gate fetches the origin's `/.well-known/tdmrep.json`, applies the
+  matching `location` rule and then the response `tdm-reservation` header and HTML meta in the
+  protocol's order, refuses a reservation of `1` under `tdm` or `page_tdm`, and records
+  `tdm_reservation` and `tdm_sha256` on every staged and promotion receipt. DR-0010 records the
+  decision.
 - A static-route staging and promotion receipt records `raw_body_sha256`, the SHA-256 of the raw
   HTTP response body bytes the static extractor read, beside the extracted-content
   `content_sha256`. Browser and crawl receipts omit the field because their content comes from
