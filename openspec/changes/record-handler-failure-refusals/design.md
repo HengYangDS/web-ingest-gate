@@ -25,10 +25,15 @@ static adapter.
 
 ## Decisions
 
-1. **Catch at the handler call in `controller.ingest`.** The call is wrapped in
-   `try` / `except (OSError, RuntimeError, ValueError) as exc` and calls
+1. **Catch at the handler call in `controller.ingest`.** The call is wrapped in `try` /
+   `except (OSError, AdapterError, json.JSONDecodeError, UnicodeDecodeError) as exc` and calls
    `self._refuse(stage_root, request, "handler", f"handler_error:{type(exc).__name__}", workload_id=workload_id, public_target=True)`.
-   The reason uses only the class name; the message may hold an endpoint or payload text.
+   The reason uses only the class name; the message may hold an endpoint or payload text. The
+   Firecrawl adapter raises a dedicated `AdapterError` (a `RuntimeError` subclass in
+   `contracts.py`) instead of a bare `RuntimeError`, so the repository's own `IngestionError`,
+   `DeclarationError`, `RuntimeFailure` and `ValidationFailure` keep propagating; the
+   `ValidationFailure` raised by the runtime-validation isolation probe is not turned into a
+   refusal.
 2. **Two helpers move out of `controller.py`.** `_trafilatura_version` moves to the static
    adapter as `trafilatura_version` (it reads the `trafilatura` package version), and
    `match_workload` moves to `policy.py` beside `validate_target` (it is an admission
@@ -36,9 +41,9 @@ static adapter.
 
 ## Risks / Trade-offs
 
-- [A `ValueError` raised by a handler is now a refusal instead of a defect] → the adapter's JSON
-  decoding error is already treated as a refusal by the CLI; the refusal is recorded with the
-  exception type.
+- [A `JSONDecodeError` or `UnicodeDecodeError` raised by a handler is a refusal] → the adapter's
+  payload decoding is part of the handler boundary; the refusal is recorded with the exception
+  type. Other `ValueError` and `RuntimeError` subclasses propagate.
 - [Runtime topology failures still leave no refusal receipt] → out of scope; they happen before
   the handler call and remain `RuntimeFailure`.
 

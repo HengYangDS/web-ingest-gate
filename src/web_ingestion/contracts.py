@@ -19,6 +19,10 @@ class IngestionError(ValueError):
     """A request was unsafe, out of policy, or unable to yield a receipt."""
 
 
+class AdapterError(RuntimeError):
+    """An acquisition adapter returned an unsuccessful or malformed response."""
+
+
 def header_value(headers: Mapping[str, str], name: str) -> str | None:
     """Return the first response header value whose name matches case-insensitively."""
     wanted = name.lower()

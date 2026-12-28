@@ -42,9 +42,10 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Changed
 
-- A browser or crawl adapter handler failure (`OSError`, `RuntimeError` or `ValueError` from the
-  handler) is a refusal under `handler` with reason `handler_error:<ExceptionType>` and a refusal
-  receipt; previously the exception escaped the controller with no refusal receipt.
+- A browser or crawl adapter handler failure (`OSError`, `AdapterError` from the Firecrawl
+  adapter, or a JSON/UTF-8 decoding error) is a refusal under `handler` with reason
+  `handler_error:<ExceptionType>` and a refusal receipt; previously the exception escaped the
+  controller with no refusal receipt. Other exceptions propagate unchanged.
 - A URL that cannot be parsed (malformed port or bracketed host), or a redirect `Location` that
   cannot be parsed, is refused with reason `invalid_url` and a refusal receipt under `target` or
   the fetching stage; previously a `ValueError` escaped and left no refusal receipt.

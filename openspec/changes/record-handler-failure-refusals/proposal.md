@@ -10,9 +10,10 @@ refusal with no receipt on disk.
 
 ## What Changes
 
-- `IngestionController.ingest` wraps the adapter handler call: an `OSError`, `RuntimeError` or
-  `ValueError` becomes a refusal under `handler` with reason `handler_error:<ExceptionType>`
-  (the exception text is not recorded) and an `IngestionError` is raised.
+- `IngestionController.ingest` wraps the adapter handler call: an `OSError`, the Firecrawl
+  adapter's new `AdapterError`, or a JSON/UTF-8 decoding error becomes a refusal under `handler`
+  with reason `handler_error:<ExceptionType>` (the exception text is not recorded) and an
+  `IngestionError` is raised; other exceptions propagate.
 - `_trafilatura_version` moves from `controller.py` to `adapters/static.py` as
   `trafilatura_version`, and `match_workload` moves to `policy.py` (still importable from
   `controller.py`), keeping `controller.py` under the repository's 500 effective-line ceiling.

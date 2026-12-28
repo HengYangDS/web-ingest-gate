@@ -14,6 +14,7 @@ from .adapters.static import extract as default_static_extractor
 from .adapters.static import trafilatura_version
 from .contracts import (
     MAX_RESPONSE_BYTES,
+    AdapterError,
     ExtractedPage,
     HttpFetch,
     IngestionError,
@@ -372,7 +373,7 @@ class IngestionController:
         assert self.browser_handler is not None
         try:
             pages = self.browser_handler(request)
-        except (OSError, RuntimeError, ValueError) as exc:
+        except (OSError, AdapterError, json.JSONDecodeError, UnicodeDecodeError) as exc:
             self._refuse(
                 stage_root,
                 request,

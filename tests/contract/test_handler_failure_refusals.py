@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from web_ingestion import IngestionError, IngestionRequest, RawHttpResponse, SafeHttpClient
+from web_ingestion.contracts import AdapterError
 from web_ingestion.controller import IngestionController
 from web_ingestion.schema import validate_named
 
@@ -62,13 +63,13 @@ class HandlerFailureRefusalTests(unittest.TestCase):
             for path in sorted(directory.glob("*.json"))
         ]
 
-    def test_browser_handler_runtime_error_leaves_a_handler_refusal_receipt(self):
+    def test_browser_handler_adapter_error_leaves_a_handler_refusal_receipt(self):
         def handler(_request):
-            raise RuntimeError("firecrawl internal failure")
+            raise AdapterError("firecrawl internal failure")
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with self.assertRaisesRegex(IngestionError, "handler_error:RuntimeError"):
+            with self.assertRaisesRegex(IngestionError, "handler_error:AdapterError"):
                 self._controller("browser", handler).ingest(
                     self._request("browser"), stage_root=root
                 )
@@ -78,7 +79,7 @@ class HandlerFailureRefusalTests(unittest.TestCase):
         self.assertEqual(len(refusals), 1)
         self.assertEqual(validate_named(refusals[0], "refusal-receipt"), [])
         self.assertEqual(refusals[0]["stage"], "handler")
-        self.assertEqual(refusals[0]["reason"], "handler_error:RuntimeError")
+        self.assertEqual(refusals[0]["reason"], "handler_error:AdapterError")
         self.assertEqual(refusals[0]["requested_url"], "https://example.com/")
         self.assertNotIn("firecrawl internal failure", json.dumps(refusals))
 
@@ -111,6 +112,29 @@ class HandlerFailureRefusalTests(unittest.TestCase):
             refusals = self._refusals(root)
         self.assertEqual(len(refusals), 1)
         self.assertEqual(refusals[0]["reason"], "handler_error:JSONDecodeError")
+
+    def test_other_handler_exceptions_propagate_without_a_refusal_receipt(self):
+        def unexpected(_request):
+            raise RuntimeError("programming defect")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(RuntimeError, "programming defect"):
+                self._controller("browser", unexpected).ingest(
+                    self._request("browser"), stage_root=root
+                )
+            self.assertEqual(self._refusals(root), [])
+
+        def refused(_request):
+            raise IngestionError("static_extraction_empty")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(IngestionError, "^static_extraction_empty$"):
+                self._controller("browser", refused).ingest(
+                    self._request("browser"), stage_root=root
+                )
+            self.assertEqual(self._refusals(root), [])
 
 
 if __name__ == "__main__":
