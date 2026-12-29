@@ -53,15 +53,17 @@ class IngestionController:
         workloads: dict[str, dict[str, Any]] | None = None,
         resolver: Resolved | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.http_client = http_client or SafeHttpClient()
         self.sleep = sleep
+        self.clock = clock
         self.static_extractor = static_extractor
         self.browser_handler = browser_handler
         self.workloads = workloads if workloads is not None else declarations.authorized_workloads()
         self.resolver = resolver
 
-    def _record_refusal(
+    def _refuse(
         self,
         stage_root: Path | None,
         request: IngestionRequest,
@@ -70,29 +72,6 @@ class IngestionController:
         **options: Any,
     ) -> None:
         record_request_refusal(stage_root, request, stage, reason, **options)
-
-    def _refuse(
-        self,
-        stage_root: Path | None,
-        request: IngestionRequest,
-        stage: str,
-        reason: str,
-        *,
-        workload_id: str | None = None,
-        public_target: bool = False,
-        page_url: str | None = None,
-        public_page: bool = False,
-    ) -> None:
-        self._record_refusal(
-            stage_root,
-            request,
-            stage,
-            reason,
-            workload_id=workload_id,
-            public_target=public_target,
-            page_url=page_url,
-            public_page=public_page,
-        )
         raise IngestionError(reason)
 
     def _stage_page(
@@ -175,9 +154,14 @@ class IngestionController:
                 stage_root, request, "allowlist", "workload_not_authorized", public_target=True
             )
         assert workload_id is not None
+        started = self.clock()
+
+        def left() -> float:
+            return request.timeout_seconds - (self.clock() - started)
+
         try:
             robots = self.http_client.fetch_robots(
-                canonicalize_url(request.url), timeout_seconds=min(15.0, request.timeout_seconds)
+                canonicalize_url(request.url), timeout_seconds=min(15.0, left())
             )
         except IngestionError as exc:
             self._refuse(
@@ -201,7 +185,7 @@ class IngestionController:
                 workload_id=workload_id,
                 public_target=True,
             )
-        delay, delay_reason = crawl_delay_allowed(robots, request.timeout_seconds)
+        delay, delay_reason = crawl_delay_allowed(robots, left())
         if delay_reason:
             self._refuse(
                 stage_root,
@@ -216,7 +200,7 @@ class IngestionController:
         if respect_tdm:
             try:
                 tdm_source = self.http_client.fetch_tdm(
-                    request.url, timeout_seconds=min(15.0, request.timeout_seconds)
+                    request.url, timeout_seconds=min(15.0, left())
                 )
             except IngestionError as exc:
                 self._refuse(
@@ -227,12 +211,23 @@ class IngestionController:
                     workload_id=workload_id,
                     public_target=True,
                 )
+        budget = left()
+        delay, delay_reason = crawl_delay_allowed(robots, budget)
+        if delay_reason:
+            self._refuse(
+                stage_root,
+                request,
+                "robots",
+                delay_reason,
+                workload_id=workload_id,
+                public_target=True,
+            )
         if delay:
             self.sleep(delay)
         robots_cache = {canonicalize_url(request.url): robots}
 
         def refuse_hop(stage: str, reason: str, url: str) -> None:
-            self._record_refusal(
+            record_request_refusal(
                 stage_root,
                 request,
                 stage,
@@ -265,7 +260,7 @@ class IngestionController:
         try:
             target = self.http_client.fetch(
                 request.url,
-                timeout_seconds=request.timeout_seconds - delay,
+                timeout_seconds=budget - delay,
                 max_bytes=MAX_RESPONSE_BYTES,
                 robot_check=check_destination,
             )
@@ -294,9 +289,7 @@ class IngestionController:
             )
         if respect_tdm:
             try:
-                tdm = final_tdm_decision(
-                    self.http_client, request.url, target, tdm_source, request.timeout_seconds
-                )
+                tdm = final_tdm_decision(self.http_client, request.url, target, tdm_source, left())
             except IngestionError as exc:
                 self._refuse(
                     stage_root,
@@ -399,7 +392,7 @@ class IngestionController:
         for index, page in enumerate(pages):
             decision = target_decision(page.final_url, self.resolver)
             if not decision.allowed:
-                self._record_refusal(
+                record_request_refusal(
                     stage_root,
                     request,
                     "page_target",
@@ -414,7 +407,7 @@ class IngestionController:
                     decision.canonical_url, timeout_seconds=min(15.0, request.timeout_seconds)
                 )
             except IngestionError as exc:
-                self._record_refusal(
+                record_request_refusal(
                     stage_root,
                     request,
                     "page_robots",
@@ -426,7 +419,7 @@ class IngestionController:
                 )
                 continue
             if not page_robots.allowed:
-                self._record_refusal(
+                record_request_refusal(
                     stage_root,
                     request,
                     "page_robots",
@@ -438,7 +431,7 @@ class IngestionController:
                 )
                 continue
             if not page_robots.content_signal_allowed:
-                self._record_refusal(
+                record_request_refusal(
                     stage_root,
                     request,
                     "page_content_signal",
@@ -459,7 +452,7 @@ class IngestionController:
                         self.http_client, decision.canonical_url, request.timeout_seconds
                     )
                 except IngestionError as exc:
-                    self._record_refusal(
+                    record_request_refusal(
                         stage_root,
                         request,
                         "page_tdm",
@@ -471,7 +464,7 @@ class IngestionController:
                     )
                     continue
             if not page_tdm.allowed:
-                self._record_refusal(
+                record_request_refusal(
                     stage_root,
                     request,
                     "page_tdm",

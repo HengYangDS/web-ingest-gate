@@ -69,6 +69,7 @@ class RobotsCrawlDelayTests(unittest.TestCase):
             workloads=_workloads(),
             resolver=PUBLIC_RESOLVER,
             sleep=sleep,
+            clock=lambda: 0.0,
         )
 
     def _refusals(self, root: Path):
@@ -343,6 +344,133 @@ class RobotsCrawlDelayTests(unittest.TestCase):
         text = "User-agent: *\nCrawl-delay: 3\nCrawl-delay: 0.25\nCrawl-delay: bad\n"
         self.assertEqual(parse_crawl_delay(text), 0.25)
 
+    def test_preflight_fetches_share_one_request_timeout(self):
+        from types import SimpleNamespace
+
+        from web_ingestion import policy as policy_module
+        from web_ingestion import transport as transport_module
+
+        clock = SimpleNamespace(now=0.0)
+        events = []
+
+        def transport(url, *, timeout_seconds, max_bytes):
+            events.append(("fetch", url, round(timeout_seconds, 1)))
+            if url.endswith("/robots.txt"):
+                clock.now += 10.0
+                return RawHttpResponse(
+                    url,
+                    200,
+                    {"content-type": "text/plain"},
+                    b"User-agent: *\nDisallow:\nCrawl-delay: 3\n",
+                )
+            if url.endswith("/.well-known/tdmrep.json"):
+                clock.now += 5.0
+                return RawHttpResponse(url, 404, {}, b"")
+            return RawHttpResponse(
+                url,
+                200,
+                {"content-type": "text/html"},
+                b"<html><body>Useful fixture body with sufficient quality.</body></html>",
+            )
+
+        controller = self._clocked_controller(transport, clock, events)
+        with (
+            mock.patch.object(transport_module, "time", self._fake_time(clock)),
+            mock.patch.object(policy_module, "time", self._fake_time(clock)),
+            tempfile.TemporaryDirectory() as directory,
+        ):
+            controller.ingest(self._request(), stage_root=Path(directory))
+        self.assertEqual(
+            events,
+            [
+                ("fetch", "https://example.com/robots.txt", 15.0),
+                ("fetch", "https://example.com/.well-known/tdmrep.json", 15.0),
+                ("sleep", 3.0),
+                ("fetch", "https://example.com/", 12.0),
+            ],
+        )
+
+    def test_slow_tdm_fetch_makes_the_crawl_delay_refuse_before_the_page(self):
+        from types import SimpleNamespace
+
+        from web_ingestion import policy as policy_module
+        from web_ingestion import transport as transport_module
+
+        clock = SimpleNamespace(now=0.0)
+        events = []
+
+        def transport(url, *, timeout_seconds, max_bytes):
+            events.append(("fetch", url, round(timeout_seconds, 1)))
+            if url.endswith("/robots.txt"):
+                return RawHttpResponse(
+                    url,
+                    200,
+                    {"content-type": "text/plain"},
+                    b"User-agent: *\nDisallow:\nCrawl-delay: 10\n",
+                )
+            if url.endswith("/.well-known/tdmrep.json"):
+                clock.now += 25.0
+                return RawHttpResponse(url, 404, {}, b"")
+            return RawHttpResponse(
+                url,
+                200,
+                {"content-type": "text/html"},
+                b"<html><body>Useful fixture body with sufficient quality.</body></html>",
+            )
+
+        controller = self._clocked_controller(transport, clock, events)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with (
+                mock.patch.object(transport_module, "time", self._fake_time(clock)),
+                mock.patch.object(policy_module, "time", self._fake_time(clock)),
+            ):
+                with self.assertRaisesRegex(IngestionError, "crawl_delay_exceeds_timeout"):
+                    controller.ingest(self._request(), stage_root=root)
+            refusals = self._refusals(root)
+        self.assertNotIn("sleep", [event[0] for event in events])
+        self.assertNotIn("https://example.com/", [event[1] for event in events])
+        self.assertEqual(refusals[0]["stage"], "robots")
+        self.assertEqual(refusals[0]["reason"], "crawl_delay_exceeds_timeout")
+
+    def test_final_origin_tdm_fetch_uses_the_remaining_request_timeout(self):
+        from types import SimpleNamespace
+
+        from web_ingestion import policy as policy_module
+        from web_ingestion import transport as transport_module
+
+        clock = SimpleNamespace(now=0.0)
+        events = []
+
+        def transport(url, *, timeout_seconds, max_bytes):
+            events.append(("fetch", url, round(timeout_seconds, 1)))
+            if url.endswith("/robots.txt"):
+                return RawHttpResponse(
+                    url, 200, {"content-type": "text/plain"}, b"User-agent: *\nDisallow:\n"
+                )
+            if url.endswith("/.well-known/tdmrep.json"):
+                return RawHttpResponse(url, 404, {}, b"")
+            if url == "https://example.com/":
+                return RawHttpResponse(url, 302, {"Location": "https://other.example/page"}, b"")
+            if url == "https://other.example/page":
+                clock.now += 20.0
+                return RawHttpResponse(
+                    url,
+                    200,
+                    {"content-type": "text/html"},
+                    b"<html><body>Useful fixture body with sufficient quality.</body></html>",
+                )
+            return RawHttpResponse(url, 404, {}, b"")
+
+        controller = self._clocked_controller(transport, clock, events)
+        with (
+            mock.patch.object(transport_module, "time", self._fake_time(clock)),
+            mock.patch.object(policy_module, "time", self._fake_time(clock)),
+            tempfile.TemporaryDirectory() as directory,
+        ):
+            controller.ingest(self._request(), stage_root=Path(directory))
+        self.assertIn(("fetch", "https://other.example/.well-known/tdmrep.json", 10.0), events)
+
     def _clocked_controller(self, transport, clock, events):
         def sleep(seconds):
             events.append(("sleep", seconds))
@@ -354,6 +482,7 @@ class RobotsCrawlDelayTests(unittest.TestCase):
             workloads=_workloads(),
             resolver=PUBLIC_RESOLVER,
             sleep=sleep,
+            clock=lambda: clock.now,
         )
 
     def _fake_time(self, clock):

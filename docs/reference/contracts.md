@@ -33,10 +33,18 @@ with reason `robots_unreachable:http_status:<code>`. The robots.txt read is boun
 on the product token before `/`), specific groups before `*`, as whole or fractional decimal
 seconds (ASCII digits with an optional decimal fraction, for example `0.5`); a malformed,
 signed, negative or non-finite value is ignored.
+The request timeout is one deadline for the preflight fetch sequence: the robots.txt fetch, the
+TDM file fetch, the crawl-delay checks and waits, the page fetch with its redirect chain and the
+final-origin TDM file fetch all use the time left in `timeout_seconds` measured from the start of
+preflight (robots.txt and TDM file fetches keep their 15-second cap within that budget). The
+page-level robots and TDM checks of browser or crawl pages happen after the adapter call and
+keep their own per-check budgets.
 When `robots.respect_crawl_delay` is true and the robots decision for the requested URL reports a
 positive crawl delay, the gate waits that many seconds before the page request and gives the page
 fetch the remaining request timeout; a delay that leaves no room within the request timeout
-refuses under `robots` with reason `crawl_delay_exceeds_timeout` before the TDM file fetch. The
+refuses under `robots` with reason `crawl_delay_exceeds_timeout` before the TDM file fetch, and a
+delay that no longer fits the budget left after the TDM file fetch refuses with the same stage
+and reason before sleeping. The
 same rule applies to each redirect destination: after its robots and `Content-Signal` evaluation,
 the gate waits the destination's positive crawl delay within the remaining request timeout after
 the destination's robots fetch, before the destination request; a delay that leaves no room in
