@@ -330,7 +330,7 @@ def crawl_delay_allowed(robots: RobotsDecision, timeout_seconds: float) -> tuple
     delay = float(robots.crawl_delay_seconds or 0.0)
     if not declarations.respect_crawl_delay() or delay <= 0:
         return 0.0, ""
-    if delay > timeout_seconds:
+    if delay >= timeout_seconds:
         return delay, "crawl_delay_exceeds_timeout"
     return delay, ""
 

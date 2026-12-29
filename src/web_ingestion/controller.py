@@ -223,6 +223,16 @@ class IngestionController:
                 workload_id=workload_id,
                 public_target=True,
             )
+        delay, delay_reason = crawl_delay_allowed(robots, request.timeout_seconds)
+        if delay_reason:
+            self._refuse(
+                stage_root,
+                request,
+                "robots",
+                delay_reason,
+                workload_id=workload_id,
+                public_target=True,
+            )
         respect_tdm = declarations.tdm()["respect_reservation"]
         tdm = empty_tdm()
         if respect_tdm:
@@ -239,21 +249,13 @@ class IngestionController:
                     workload_id=workload_id,
                     public_target=True,
                 )
-        delay, delay_reason = crawl_delay_allowed(robots, request.timeout_seconds)
-        if delay_reason:
-            self._refuse(
-                stage_root,
-                request,
-                "robots",
-                delay_reason,
-                workload_id=workload_id,
-                public_target=True,
-            )
         if delay:
             self.sleep(delay)
         try:
             target = self.http_client.fetch(
-                request.url, timeout_seconds=request.timeout_seconds, max_bytes=MAX_RESPONSE_BYTES
+                request.url,
+                timeout_seconds=request.timeout_seconds - delay,
+                max_bytes=MAX_RESPONSE_BYTES,
             )
         except IngestionError as exc:
             self._refuse(

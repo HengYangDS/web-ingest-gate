@@ -13,9 +13,10 @@ open gap.
 - `declarations.respect_crawl_delay()` reads `robots.respect_crawl_delay` (boolean) from
   `ingestion-policy.json`; the schema requires the field.
 - When the declaration is true and the robots decision for the requested URL reports a positive
-  crawl delay, `preflight` waits that many seconds before the page request. A delay longer than
-  the request's `timeout_seconds` refuses admission under `robots` with reason
-  `crawl_delay_exceeds_timeout` without fetching the page.
+  crawl delay, `preflight` waits that many seconds before the page request and gives the page
+  fetch the remaining `timeout_seconds`. A delay that leaves no room within the request timeout
+  refuses admission under `robots` with reason `crawl_delay_exceeds_timeout` before the TDM file
+  fetch.
 - The wait is injected (`IngestionController(sleep=...)`) so tests record calls instead of
   sleeping.
 

@@ -32,9 +32,11 @@ no code reads that field.
 2. **The wait sits in `preflight` before the page fetch.** After the robots, content-signal and
    TDM checks, when `respect_crawl_delay()` is true and
    `robots.crawl_delay_seconds > 0`:
-   - if the delay exceeds `request.timeout_seconds`, `preflight` refuses under `robots` with
-     reason `crawl_delay_exceeds_timeout` (no page request is made);
-   - otherwise it calls `self.sleep(delay)` before `self.http_client.fetch(...)`.
+   - if the delay does not leave room within `request.timeout_seconds` (delay greater than or
+     equal to the timeout), `preflight` refuses under `robots` with reason
+     `crawl_delay_exceeds_timeout` before the TDM file fetch (no TDM or page request is made);
+   - otherwise it calls `self.sleep(delay)` before `self.http_client.fetch(...)`, and the page
+     fetch receives the remaining `timeout_seconds - delay` as its timeout.
      `IngestionController` takes a keyword `sleep: Callable[[float], None] = time.sleep` so tests
      record the call and the suite never sleeps.
 3. **The existing refusal stages carry the refusal.** `crawl_delay_exceeds_timeout` uses the

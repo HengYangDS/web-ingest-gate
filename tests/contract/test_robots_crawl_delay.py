@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from web_ingestion import IngestionError, IngestionRequest, RawHttpResponse, SafeHttpClient
 from web_ingestion.controller import IngestionController
@@ -30,7 +31,7 @@ def _workloads():
 def _transport(crawl_delay=None, events=None):
     def transport(url, *, timeout_seconds, max_bytes):
         if events is not None:
-            events.append(("fetch", url))
+            events.append(("fetch", url, round(timeout_seconds, 1)))
         if url.endswith("/robots.txt"):
             body = b"User-agent: *\nDisallow:\n"
             if crawl_delay is not None:
@@ -88,10 +89,10 @@ class RobotsCrawlDelayTests(unittest.TestCase):
         self.assertEqual(
             events,
             [
-                ("fetch", "https://example.com/robots.txt"),
-                ("fetch", "https://example.com/.well-known/tdmrep.json"),
+                ("fetch", "https://example.com/robots.txt", 15.0),
+                ("fetch", "https://example.com/.well-known/tdmrep.json", 15.0),
                 ("sleep", 3.0),
-                ("fetch", "https://example.com/"),
+                ("fetch", "https://example.com/", 27.0),
             ],
         )
 
@@ -102,27 +103,48 @@ class RobotsCrawlDelayTests(unittest.TestCase):
                 self._request(), stage_root=Path(directory)
             )
         self.assertNotIn("sleep", [event[0] for event in events])
+        self.assertEqual(events[-1], ("fetch", "https://example.com/", 30.0))
 
-    def test_crawl_delay_longer_than_the_timeout_refuses_before_the_page(self):
+    def test_false_declaration_skips_the_wait(self):
+        from web_ingestion import declarations
+
         events = []
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            with self.assertRaisesRegex(IngestionError, "crawl_delay_exceeds_timeout"):
-                self._controller(_transport(45, events), events).ingest(
-                    self._request(), stage_root=root
-                )
-            refusals = self._refusals(root)
-            staged = list((root / "staging").glob("*.json")) if (root / "staging").exists() else []
-        self.assertEqual(staged, [])
-        self.assertNotIn(("fetch", "https://example.com/"), events)
+        with (
+            mock.patch.object(declarations, "respect_crawl_delay", return_value=False),
+            tempfile.TemporaryDirectory() as directory,
+        ):
+            self._controller(_transport(3, events), events).ingest(
+                self._request(), stage_root=Path(directory)
+            )
         self.assertNotIn("sleep", [event[0] for event in events])
-        self.assertEqual(len(refusals), 1)
-        self.assertEqual(validate_named(refusals[0], "refusal-receipt"), [])
-        self.assertEqual(refusals[0]["stage"], "robots")
-        self.assertEqual(refusals[0]["reason"], "crawl_delay_exceeds_timeout")
+        self.assertEqual(events[-1], ("fetch", "https://example.com/", 30.0))
+
+    def test_crawl_delay_without_room_in_the_timeout_refuses_before_tdm(self):
+        for delay in (30, 45):
+            with self.subTest(delay=delay):
+                events = []
+                with tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    with self.assertRaisesRegex(IngestionError, "crawl_delay_exceeds_timeout"):
+                        self._controller(_transport(delay, events), events).ingest(
+                            self._request(), stage_root=root
+                        )
+                    refusals = self._refusals(root)
+                    staged = (
+                        list((root / "staging").glob("*.json"))
+                        if (root / "staging").exists()
+                        else []
+                    )
+                self.assertEqual(staged, [])
+                self.assertEqual(events, [("fetch", "https://example.com/robots.txt", 15.0)])
+                self.assertEqual(len(refusals), 1)
+                self.assertEqual(validate_named(refusals[0], "refusal-receipt"), [])
+                self.assertEqual(refusals[0]["stage"], "robots")
+                self.assertEqual(refusals[0]["reason"], "crawl_delay_exceeds_timeout")
 
     def test_policy_requires_respect_crawl_delay_declaration(self):
         from web_ingestion import declarations
+        from web_ingestion.declarations import DeclarationError
 
         self.assertTrue(declarations.respect_crawl_delay())
         policy = json.loads(
@@ -131,3 +153,10 @@ class RobotsCrawlDelayTests(unittest.TestCase):
         self.assertEqual(validate_named(policy, "ingestion-policy"), [])
         del policy["robots"]["respect_crawl_delay"]
         self.assertNotEqual(validate_named(policy, "ingestion-policy"), [])
+        malformed = {"robots": {"respect_crawl_delay": "yes"}}
+        with mock.patch.object(declarations, "ingestion_policy", return_value=malformed):
+            with self.assertRaises(DeclarationError):
+                declarations.respect_crawl_delay()
+        with mock.patch.object(declarations, "ingestion_policy", return_value={}):
+            with self.assertRaises(DeclarationError):
+                declarations.respect_crawl_delay()

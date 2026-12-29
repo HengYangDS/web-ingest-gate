@@ -48,7 +48,8 @@ def user_agent() -> str:
 
 
 def respect_crawl_delay() -> bool:
-    value = ingestion_policy()["robots"].get("respect_crawl_delay")
+    robots = ingestion_policy().get("robots")
+    value = robots.get("respect_crawl_delay") if isinstance(robots, dict) else None
     if not isinstance(value, bool):
         raise DeclarationError("robots respect_crawl_delay must be a boolean")
     return value
