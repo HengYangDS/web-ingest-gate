@@ -6,6 +6,7 @@ import hashlib
 import ipaddress
 import posixpath
 import socket
+import time
 import urllib.robotparser
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -308,16 +309,18 @@ def destination_robots(
     Returns the decision, the refusal stage (empty when allowed), the refusal reason and the
     allowed crawl delay within the remaining budget.
     """
+    started = time.monotonic()
     try:
         decision = client.fetch_robots(url, timeout_seconds=min(15.0, timeout_seconds))
     except IngestionError as exc:
         return None, "hop_robots", str(exc), 0.0
+    remaining = timeout_seconds - (time.monotonic() - started)
     if not decision.allowed:
         return decision, "hop_robots", decision.reason, 0.0
     if not decision.content_signal_allowed:
         reason = f"content_signal_disallow:{decision.content_signal_name}"
         return decision, "hop_content_signal", reason, 0.0
-    delay, delay_reason = crawl_delay_allowed(decision, timeout_seconds)
+    delay, delay_reason = crawl_delay_allowed(decision, remaining)
     if delay_reason:
         return decision, "hop_robots", delay_reason, 0.0
     return decision, "", "", delay

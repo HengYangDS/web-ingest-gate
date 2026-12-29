@@ -254,3 +254,106 @@ class RobotsCrawlDelayTests(unittest.TestCase):
                 self._controller(transport, events).ingest(self._request(), stage_root=root)
         sleeps = [event for event in events if event[0] == "sleep"]
         self.assertEqual(sleeps, [("sleep", 2.0), ("sleep", 2.0)])
+
+    def _clocked_controller(self, transport, clock, events):
+        def sleep(seconds):
+            events.append(("sleep", seconds))
+            clock.now += seconds
+
+        return IngestionController(
+            http_client=SafeHttpClient(resolver=PUBLIC_RESOLVER, transport=transport),
+            static_extractor=lambda _: "Useful fixture body with sufficient quality.",
+            workloads=_workloads(),
+            resolver=PUBLIC_RESOLVER,
+            sleep=sleep,
+        )
+
+    def _fake_time(self, clock):
+        class FakeTime:
+            def monotonic(self):
+                return clock.now
+
+        return FakeTime()
+
+    def test_destination_budget_is_measured_after_its_robots_fetch(self):
+        from types import SimpleNamespace
+
+        from web_ingestion import policy as policy_module
+        from web_ingestion import transport as transport_module
+
+        clock = SimpleNamespace(now=0.0)
+        events = []
+
+        def transport(url, *, timeout_seconds, max_bytes):
+            events.append(("fetch", url, round(timeout_seconds, 1)))
+            if url.endswith("/robots.txt"):
+                body = b"User-agent: *\nDisallow:\n"
+                if "other.example" in url:
+                    clock.now += 10.0
+                    body += b"Crawl-delay: 4\n"
+                return RawHttpResponse(url, 200, {"content-type": "text/plain"}, body)
+            if url.endswith("/.well-known/tdmrep.json"):
+                return RawHttpResponse(url, 404, {}, b"")
+            if url == "https://example.com/":
+                return RawHttpResponse(url, 302, {"Location": "https://other.example/page"}, b"")
+            return RawHttpResponse(
+                url,
+                200,
+                {"content-type": "text/html"},
+                b"<html><body>Useful fixture body with sufficient quality.</body></html>",
+            )
+
+        controller = self._clocked_controller(transport, clock, events)
+        with (
+            mock.patch.object(transport_module, "time", self._fake_time(clock)),
+            mock.patch.object(policy_module, "time", self._fake_time(clock)),
+            tempfile.TemporaryDirectory() as directory,
+        ):
+            controller.ingest(self._request(), stage_root=Path(directory))
+        page = [event for event in events if event[1] == "https://other.example/page"]
+        self.assertEqual(page, [("fetch", "https://other.example/page", 16.0)])
+        self.assertIn(("sleep", 4.0), events)
+
+    def test_destination_delay_against_post_robots_budget_refuses_without_sleep(self):
+        from types import SimpleNamespace
+
+        from web_ingestion import policy as policy_module
+        from web_ingestion import transport as transport_module
+
+        clock = SimpleNamespace(now=0.0)
+        events = []
+
+        def transport(url, *, timeout_seconds, max_bytes):
+            events.append(("fetch", url, round(timeout_seconds, 1)))
+            if url.endswith("/robots.txt"):
+                body = b"User-agent: *\nDisallow:\n"
+                if "other.example" in url:
+                    clock.now += 26.0
+                    body += b"Crawl-delay: 4\n"
+                return RawHttpResponse(url, 200, {"content-type": "text/plain"}, body)
+            if url.endswith("/.well-known/tdmrep.json"):
+                return RawHttpResponse(url, 404, {}, b"")
+            if url == "https://example.com/":
+                return RawHttpResponse(url, 302, {"Location": "https://other.example/page"}, b"")
+            return RawHttpResponse(
+                url,
+                200,
+                {"content-type": "text/html"},
+                b"<html><body>Useful fixture body with sufficient quality.</body></html>",
+            )
+
+        controller = self._clocked_controller(transport, clock, events)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with (
+                mock.patch.object(transport_module, "time", self._fake_time(clock)),
+                mock.patch.object(policy_module, "time", self._fake_time(clock)),
+            ):
+                with self.assertRaisesRegex(IngestionError, "crawl_delay_exceeds_timeout"):
+                    controller.ingest(self._request(), stage_root=root)
+            refusals = self._refusals(root)
+        self.assertNotIn("sleep", [event[0] for event in events])
+        self.assertNotIn("https://other.example/page", [event[1] for event in events])
+        self.assertEqual(refusals[0]["stage"], "hop_robots")
+        self.assertEqual(refusals[0]["reason"], "crawl_delay_exceeds_timeout")
+        self.assertEqual(refusals[0]["page_url"], "https://other.example/page")

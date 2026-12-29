@@ -28,16 +28,17 @@ evaluates the destination's robots and `Content-Signal` within `remaining`. The 
 
 ## Decisions
 
-1. **The destination check returns its delay.** `policy.destination_robots` calls
-   `crawl_delay_allowed(decision, timeout_seconds)` for an allowed decision and returns the
-   destination's allowed delay; a delay with no room returns stage `hop_robots` and reason
-   `crawl_delay_exceeds_timeout`. The checker receives the fetch's remaining budget, so the
-   wait counts against the request timeout rather than extending it.
+1. **The destination check returns its delay.** `policy.destination_robots` measures the time
+   spent fetching the destination's robots.txt and calls `crawl_delay_allowed` with the budget
+   left after that fetch, returning the destination's allowed delay; a delay with no room in
+   that remaining budget returns stage `hop_robots` and reason `crawl_delay_exceeds_timeout`
+   before any sleep. The checker receives the fetch's remaining budget, so the robots fetch and
+   the wait count against the request timeout rather than extending it.
 2. **`preflight` sleeps inside the checker.** After the destination decision is accepted, the
    checker calls `self.sleep(delay)` before returning, so the wait happens after the
    destination's robots and `Content-Signal` evaluation and before its request. `fetch`
-   recomputes the remaining budget after the callback and raises `request_timeout` if the wait
-   plus the robots fetch consumed it.
+   recomputes the remaining budget after the callback and raises `request_timeout` if the
+   remaining budget is exhausted.
 3. **A cached destination is not waited again.** The cache keyed by canonical URL is unchanged;
    once a destination has been evaluated and waited, a later redirect to the same canonical URL
    in the same admission reuses the decision and does not sleep again.

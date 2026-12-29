@@ -60,6 +60,7 @@ class FinalOriginRobotsTests(unittest.TestCase):
             static_extractor=lambda _: "Useful fixture body with sufficient quality.",
             workloads=_workloads(),
             resolver=PUBLIC_RESOLVER,
+            sleep=lambda _: None,
         )
 
     def _request(self):
