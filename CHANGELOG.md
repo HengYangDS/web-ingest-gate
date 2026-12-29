@@ -56,8 +56,7 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
   request: when the destination's robots decision reports a positive crawl delay, the gate waits
   that delay within the remaining request timeout after the destination's robots fetch, before
   requesting the destination; a delay that leaves no room in that budget refuses under
-  `hop_robots` with reason `crawl_delay_exceeds_timeout`. A destination already evaluated in the
-  same admission is not waited again.
+  `hop_robots` with reason `crawl_delay_exceeds_timeout`.
 - `robots.respect_crawl_delay` is enforced: when it is true and the robots decision reports a
   crawl delay, the gate waits that delay before the page request and gives the page fetch the
   remaining request timeout; a delay that leaves no room within the request timeout refuses

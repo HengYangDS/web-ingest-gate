@@ -38,8 +38,10 @@ earlier hop) is requested without a wait.
 ## Risks / Trade-offs
 
 - [A redirect loop back to a delayed destination now sleeps before each repeated request] →
-  each wait counts against the remaining request budget; the transport checks the budget after
-  the callback and raises `request_timeout` when it is exhausted.
+  each wait counts against the remaining request budget; once a repeated wait no longer fits,
+  the cached-delay check refuses under `hop_robots` with reason `crawl_delay_exceeds_timeout`,
+  and the transport's post-callback `request_timeout` applies only when the remaining budget is
+  already exhausted.
 - [A cached destination with a delay larger than the remaining budget now refuses where it
   previously proceeded] → the delay is honored; a request the gate cannot honor within the
   caller's timeout is refused before it is sent.
