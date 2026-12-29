@@ -388,6 +388,106 @@ class FinalOriginRobotsTests(unittest.TestCase):
         self.assertIn("https://other.example/robots.txt", calls)
         self.assertNotIn("https://other.example/page", calls)
 
+    def test_hop_robots_fetch_uses_the_remaining_request_budget(self):
+        hop_timeouts = []
+
+        def transport(url, *, timeout_seconds, max_bytes):
+            if url.endswith("/robots.txt") and "other.example" in url:
+                hop_timeouts.append(timeout_seconds)
+                return RawHttpResponse(
+                    url, 200, {"content-type": "text/plain"}, b"User-agent: *\nDisallow:\n"
+                )
+            if url.endswith("/robots.txt"):
+                return RawHttpResponse(
+                    url,
+                    200,
+                    {"content-type": "text/plain"},
+                    b"User-agent: *\nDisallow:\nCrawl-delay: 25\n",
+                )
+            if url.endswith("/.well-known/tdmrep.json"):
+                return RawHttpResponse(url, 404, {}, b"")
+            if "other.example" in url:
+                return RawHttpResponse(
+                    url, 200, {"content-type": "text/html"}, b"<html><body>other</body></html>"
+                )
+            return RawHttpResponse(url, 302, {"Location": "https://other.example/page"}, b"")
+
+        controller = IngestionController(
+            http_client=SafeHttpClient(resolver=PUBLIC_RESOLVER, transport=transport),
+            static_extractor=lambda _: "Useful fixture body with sufficient quality.",
+            workloads=_workloads(),
+            resolver=PUBLIC_RESOLVER,
+            sleep=lambda _: None,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            controller.ingest(self._request(), stage_root=Path(directory))
+        self.assertEqual(len(hop_timeouts), 1)
+        self.assertGreater(hop_timeouts[0], 0.0)
+        self.assertLessEqual(hop_timeouts[0], 5.0)
+
+    def test_request_with_dot_segments_is_evaluated_by_its_canonical_path(self):
+        def transport(url, *, timeout_seconds, max_bytes):
+            if url.endswith("/robots.txt"):
+                return RawHttpResponse(
+                    url,
+                    200,
+                    {"content-type": "text/plain"},
+                    b"User-agent: *\nDisallow: /private\n",
+                )
+            if url.endswith("/.well-known/tdmrep.json"):
+                return RawHttpResponse(url, 404, {}, b"")
+            return RawHttpResponse(
+                url, 200, {"content-type": "text/html"}, b"<html><body>private</body></html>"
+            )
+
+        request = IngestionRequest(
+            url="https://example.com/a/../private",
+            purpose="validate the controlled static route",
+            mode="static",
+            max_pages=1,
+            timeout_seconds=30,
+        )
+        workloads = _workloads()
+        workloads["fixture-workload"]["url"] = "https://example.com/private"
+        controller = IngestionController(
+            http_client=SafeHttpClient(resolver=PUBLIC_RESOLVER, transport=transport),
+            static_extractor=lambda _: "Useful fixture body with sufficient quality.",
+            workloads=workloads,
+            resolver=PUBLIC_RESOLVER,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(IngestionError, "robots_disallow"):
+                controller.ingest(request, stage_root=root)
+            refusals = self._refusals(root)
+        self.assertEqual(refusals[0]["stage"], "robots")
+
+    def test_redirect_loop_reuses_cached_destination_robots_and_stops_at_the_hop_limit(self):
+        calls = []
+
+        def transport(url, *, timeout_seconds, max_bytes):
+            calls.append(url)
+            if url.endswith("/robots.txt"):
+                return RawHttpResponse(
+                    url, 200, {"content-type": "text/plain"}, b"User-agent: *\nDisallow:\n"
+                )
+            if url.endswith("/.well-known/tdmrep.json"):
+                return RawHttpResponse(url, 404, {}, b"")
+            if url == "https://example.com/":
+                return RawHttpResponse(url, 302, {"Location": "https://example.com/a"}, b"")
+            if url == "https://example.com/a":
+                return RawHttpResponse(url, 302, {"Location": "https://example.com/b"}, b"")
+            return RawHttpResponse(url, 302, {"Location": "https://example.com/a"}, b"")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(IngestionError, "redirect_limit_exceeded"):
+                self._controller(transport).ingest(self._request(), stage_root=root)
+            refusals = self._refusals(root)
+        self.assertEqual(calls.count("https://example.com/robots.txt"), 3)
+        self.assertEqual(refusals[0]["stage"], "transport")
+        self.assertEqual(refusals[0]["reason"], "redirect_limit_exceeded")
+
 
 if __name__ == "__main__":
     unittest.main()

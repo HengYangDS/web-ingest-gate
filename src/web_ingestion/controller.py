@@ -177,7 +177,7 @@ class IngestionController:
         assert workload_id is not None
         try:
             robots = self.http_client.fetch_robots(
-                request.url, timeout_seconds=min(15.0, request.timeout_seconds)
+                canonicalize_url(request.url), timeout_seconds=min(15.0, request.timeout_seconds)
             )
         except IngestionError as exc:
             self._refuse(
@@ -231,13 +231,11 @@ class IngestionController:
             self.sleep(delay)
         robots_cache = {canonicalize_url(request.url): robots}
 
-        def check_destination(url: str) -> None:
+        def check_destination(url: str, remaining: float) -> None:
             canonical = canonicalize_url(url)
             if canonical in robots_cache:
                 return
-            decision, stage, reason = destination_robots(
-                self.http_client, url, request.timeout_seconds
-            )
+            decision, stage, reason = destination_robots(self.http_client, canonical, remaining)
             if stage:
                 self._record_refusal(
                     stage_root,
@@ -271,7 +269,9 @@ class IngestionController:
                 workload_id=workload_id,
                 public_target=True,
             )
-        robots = robots_cache.get(canonicalize_url(target.final_url), robots)
+        robots = robots_cache.get(canonicalize_url(target.final_url))
+        if robots is None:
+            raise IngestionError("final_destination_robots_not_checked")
         if not is_allowed_content_type(header_value(target.headers, "Content-Type")):
             self._refuse(
                 stage_root,

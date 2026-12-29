@@ -40,8 +40,8 @@ None. `skip_specs: true` applies.
 ## Impact
 
 `src/web_ingestion/contracts.py`, `src/web_ingestion/transport.py`,
-`src/web_ingestion/policy.py`, `src/web_ingestion/controller.py`,
+`src/web_ingestion/policy.py`, `src/web_ingestion/controller.py`, `src/web_ingestion/staging.py`,
 `system/schemas/refusal-receipt.schema.json`,
-`tests/contract/test_final_origin_robots.py`, `tests/contract/test_robots_status_codes.py`,
+`tests/contract/test_final_origin_robots.py`, `tests/contract/test_schema_contracts.py`,
 `tests/contract/test_ingestion_contract.py`, `tests/contract/test_refusal_receipts.py`,
 `tests/contract/test_tdm_refusal_receipts.py`, `docs/reference/contracts.md`, `CHANGELOG.md`.

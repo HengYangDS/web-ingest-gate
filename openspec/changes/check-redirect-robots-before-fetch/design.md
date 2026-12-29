@@ -27,23 +27,27 @@ intermediate redirect destinations were never checked.
 ## Decisions
 
 1. **A `robot_check` callback on `SafeHttpClient.fetch`.** `fetch(url, *, timeout_seconds,
-max_bytes, robot_check=None)` calls `robot_check(current)` before the transport request for
-   every redirect destination (not for the initial URL, which `preflight` already checked). If
-   the callback raises, the fetch stops before that destination is requested.
+max_bytes, robot_check=None)` computes the remaining request budget first and calls
+   `robot_check(current, remaining)` before the transport request for every redirect destination
+   (not for the initial URL, which `preflight` already checked). If the callback raises or the
+   budget is exhausted, the fetch stops before that destination is requested.
 2. **`preflight` supplies a cached checker and aborts with a distinct exception.** The checker
-   keys evaluated destinations by `canonicalize_url`; the requested URL's decision seeds the
-   cache. For a new destination it calls `policy.destination_robots` (fetch robots, refuse a
-   fetch error or disallowed result under `hop_robots`, a refused signal under
+   keys evaluated destinations by `canonicalize_url` and evaluates robots on that canonical URL;
+   the requested URL's decision, also evaluated on its canonical URL, seeds the cache. For a new
+   destination it calls `policy.destination_robots` within the remaining request budget (fetch
+   robots, refuse a fetch error or disallowed result under `hop_robots`, a refused signal under
    `hop_content_signal`, with the destination as `page_url`), writes the refusal receipt, and
    raises `contracts.HopRobotsRefusal` (a subclass of `IngestionError`). `preflight` re-raises
    that subclass before its `transport` refusal handler and reads the last destination's
-   decision from the cache into the admitted receipt.
+   decision from the cache into the admitted receipt; a destination missing from the cache is an
+   error rather than a fallback to the requested URL's decision.
 3. **New refusal stage names, old ones retained.** New refusals use `hop_robots` and
    `hop_content_signal`; `final_robots` and `final_content_signal` stay in the refusal schema
    enum so refusal receipts written before this change stay valid. `policy.final_robots` is
    removed.
 4. **Test doubles take the keyword.** The fake HTTP clients in contract tests accept
-   `robot_check=None` so the controller passes the callback uniformly.
+   `robot_check=None` and invoke it for a changed `final_url` so the controller passes the
+   callback uniformly and the final-destination lookup finds a decision.
 
 ## Risks / Trade-offs
 

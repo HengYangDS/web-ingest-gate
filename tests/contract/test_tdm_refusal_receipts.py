@@ -38,6 +38,8 @@ class _FakeHttpClient:
 
     def fetch(self, url: str, *, timeout_seconds: float, max_bytes: int, robot_check=None):
         self.calls.append(("fetch", url))
+        if robot_check is not None and self.response.final_url != url:
+            robot_check(self.response.final_url, timeout_seconds)
         return self.response
 
 
@@ -104,6 +106,7 @@ class TdmRefusalReceiptTests(unittest.TestCase):
                 ("robots", "https://example.com/"),
                 ("tdm", "https://example.com/"),
                 ("fetch", "https://example.com/"),
+                ("robots", "https://example.com/final"),
             ],
         )
         self.assertEqual(refusals[0]["stage"], "tdm")
