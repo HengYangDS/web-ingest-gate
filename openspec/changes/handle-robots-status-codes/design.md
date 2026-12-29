@@ -32,9 +32,9 @@ parsing limit of at least 500 KiB.
 1. **Status classification lives in `fetch_robots`.** Catching `IngestionError` from the
    robots fetch, the reason `http_status:<code>` is parsed into an integer. A code in 400–499
    returns `evaluate_robots("", url, ...)` with the empty-file digest (same as 404); a code in
-   500–599 returns `RobotsDecision(allowed=False, reason="robots_unreachable:http_status:<code>",
-crawl_delay_seconds=None, source_digest=<empty-file digest>)`. Any other error keeps
-   `raise IngestionError(f"robots_unavailable:{exc}")`. `SafeHttpClient.fetch` raises
+   500–599 returns a disallowed `RobotsDecision` with reason
+   `robots_unreachable:http_status:<code>`, the empty-file digest and no crawl delay. Any other
+   error keeps `raise IngestionError(f"robots_unavailable:{exc}")`. `SafeHttpClient.fetch` raises
    `http_status:<code>` before the byte-budget check, so a 4xx or 5xx response with a large error
    body still follows the status semantics.
 2. **The unreachable reason names RFC 9309's category and the status.** The refusal stage stays
