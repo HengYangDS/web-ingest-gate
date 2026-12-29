@@ -38,8 +38,10 @@ TDM file fetch, the crawl-delay checks and waits, the page fetch with its redire
 final-origin TDM file fetch all use the time left in `timeout_seconds` measured from the start of
 the preflight fetch sequence (robots.txt and TDM file fetches keep their 15-second cap within
 that budget). The
-page-level robots and TDM checks of browser or crawl pages happen after the adapter call and
-keep their own per-check budgets.
+page-level robots and TDM checks of a browser or crawl page happen after the adapter call and
+share one deadline of `timeout_seconds` measured from the start of that page's checks (each
+page starts its own deadline; the page's robots.txt and TDM fetches keep the 15-second cap within
+that budget).
 When `robots.respect_crawl_delay` is true and the robots decision for the requested URL reports a
 positive crawl delay, the gate waits that many seconds before the page request and gives the page
 fetch the remaining request timeout; a delay that leaves no room within the request timeout

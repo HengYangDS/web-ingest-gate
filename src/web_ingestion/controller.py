@@ -402,9 +402,11 @@ class IngestionController:
                     page_url=page.final_url,
                 )
                 continue
+            page_started = self.clock()
+            page_budget = request.timeout_seconds - (self.clock() - page_started)
             try:
                 page_robots = self.http_client.fetch_robots(
-                    decision.canonical_url, timeout_seconds=min(15.0, request.timeout_seconds)
+                    decision.canonical_url, timeout_seconds=min(15.0, page_budget)
                 )
             except IngestionError as exc:
                 record_request_refusal(
@@ -449,7 +451,9 @@ class IngestionController:
             else:
                 try:
                     page_tdm = page_tdm_decision(
-                        self.http_client, decision.canonical_url, request.timeout_seconds
+                        self.http_client,
+                        decision.canonical_url,
+                        request.timeout_seconds - (self.clock() - page_started),
                     )
                 except IngestionError as exc:
                     record_request_refusal(

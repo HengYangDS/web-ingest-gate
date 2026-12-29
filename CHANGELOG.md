@@ -48,8 +48,9 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
   preflight fetch sequence; a crawl delay that no longer fits the budget left after the TDM
   file fetch refuses under `robots` with reason `crawl_delay_exceeds_timeout` before sleeping.
   Previously each
-  fetch and check received its own budget derived from the full timeout. Page-level robots and
-  TDM checks of browser or crawl pages keep their own per-check budgets.
+  fetch and check received its own budget derived from the full timeout. The page-level robots
+  and TDM checks of each browser or crawl page also share one `timeout_seconds` deadline per
+  page, measured from the start of that page's checks.
 - The declared crawl delay of a cached redirect destination is waited before every request to
   it (including a redirect back to the requested URL or an earlier hop), not only when the
   destination is first evaluated; when that cached delay leaves no room in the remaining

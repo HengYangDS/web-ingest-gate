@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from web_ingestion import HttpFetch, IngestionError, IngestionRequest
+from web_ingestion import ExtractedPage, HttpFetch, IngestionError, IngestionRequest
 from web_ingestion.controller import IngestionController
 from web_ingestion.policy import RobotsDecision
 from web_ingestion.schema import validate_named
@@ -299,6 +299,95 @@ class TdmRefusalReceiptTests(unittest.TestCase):
         page_refusal = next(refusal for refusal in refusals if refusal["stage"] == "page_tdm")
         self.assertEqual(page_refusal["reason"], "tdm_reserved:file")
         self.assertEqual(page_refusal["page_url"], "https://example.com/blocked")
+
+    def _timed_page_client(self, clock, slow_url, slow_seconds):
+        class TimedClient(_FakeHttpClient):
+            def __init__(self):
+                super().__init__()
+                self.timeouts = []
+
+            def fetch_robots(self, url: str, *, timeout_seconds: float):
+                self.timeouts.append(("robots", url, timeout_seconds))
+                self.calls.append(("robots", url))
+                if url == slow_url:
+                    clock.now += slow_seconds
+                return self.robots
+
+            def fetch_tdm(self, url: str, *, timeout_seconds: float):
+                self.timeouts.append(("tdm", url, timeout_seconds))
+                self.calls.append(("tdm", url))
+                if timeout_seconds <= 0:
+                    raise IngestionError("request_timeout")
+                return TdmSource(self.tdm_text, "e" * 64)
+
+        return TimedClient()
+
+    def test_page_robots_and_tdm_checks_share_one_page_deadline(self):
+        class Clock:
+            now = 0.0
+
+        clock = Clock()
+        client = self._timed_page_client(clock, "https://example.com/one", 20.0)
+        purpose = "validate page deadline"
+        workloads = _workloads(mode="crawl", purpose=purpose)
+        workloads["fixture-workload"]["max_pages"] = 2
+        controller = self._controller(
+            http_client=client,
+            workloads=workloads,
+            browser_handler=lambda _: [
+                ExtractedPage("first body", "One", "https://example.com/one"),
+                ExtractedPage("second body", "Two", "https://example.com/two"),
+            ],
+            clock=lambda: clock.now,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            outcome = controller.ingest(
+                self._request(mode="crawl", purpose=purpose, max_pages=2),
+                stage_root=Path(directory),
+            )
+        timeouts = {
+            (kind, url): timeout
+            for kind, url, timeout in client.timeouts
+            if url in ("https://example.com/one", "https://example.com/two")
+        }
+        self.assertEqual(timeouts[("robots", "https://example.com/one")], 15.0)
+        self.assertEqual(timeouts[("tdm", "https://example.com/one")], 10.0)
+        self.assertEqual(timeouts[("robots", "https://example.com/two")], 15.0)
+        self.assertEqual(timeouts[("tdm", "https://example.com/two")], 15.0)
+        self.assertEqual(len(outcome.stage_receipts), 2)
+
+    def test_page_robots_exhausting_the_page_deadline_refuses_page_tdm(self):
+        class Clock:
+            now = 0.0
+
+        clock = Clock()
+        client = self._timed_page_client(clock, "https://example.com/one", 30.0)
+        purpose = "validate page deadline refusal"
+        workloads = _workloads(mode="crawl", purpose=purpose)
+        workloads["fixture-workload"]["max_pages"] = 2
+        controller = self._controller(
+            http_client=client,
+            workloads=workloads,
+            browser_handler=lambda _: [
+                ExtractedPage("first body", "One", "https://example.com/one"),
+                ExtractedPage("second body", "Two", "https://example.com/two"),
+            ],
+            clock=lambda: clock.now,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            outcome = controller.ingest(
+                self._request(mode="crawl", purpose=purpose, max_pages=2), stage_root=root
+            )
+            refusals = self._refusals(root)
+        page_refusal = next(refusal for refusal in refusals if refusal["stage"] == "page_tdm")
+        self.assertEqual(page_refusal["reason"], "request_timeout")
+        self.assertEqual(page_refusal["page_url"], "https://example.com/one")
+        self.assertEqual(len(outcome.stage_receipts), 1)
+        self.assertIn(
+            ("tdm", "https://example.com/one", 0.0),
+            client.timeouts,
+        )
 
 
 if __name__ == "__main__":
