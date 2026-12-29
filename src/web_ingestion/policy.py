@@ -6,6 +6,7 @@ import hashlib
 import ipaddress
 import math
 import posixpath
+import re
 import socket
 import time
 import urllib.robotparser
@@ -239,11 +240,12 @@ def _robots_groups(robots_text: str) -> list[tuple[list[str], list[tuple[str, st
 def _selected_robots_groups(
     robots_text: str, agent: str
 ) -> list[tuple[list[str], list[tuple[str, str]]]]:
+    product = agent.split("/", 1)[0].lower()
     groups = _robots_groups(robots_text)
     specific = [
         group
         for group in groups
-        if any(name and name != "*" and name.lower() in agent for name in group[0])
+        if any(name and name != "*" and name.lower() in product for name in group[0])
     ]
     return specific or [group for group in groups if any(name == "*" for name in group[0])]
 
@@ -265,19 +267,19 @@ def parse_content_signals(robots_text: str, *, user_agent: str | None = None) ->
     return signals
 
 
+DECIMAL_SECONDS = re.compile(r"[0-9]+(?:\.[0-9]+)?")
+
+
 def parse_crawl_delay(robots_text: str, *, user_agent: str | None = None) -> float | None:
     """Return the Crawl-delay of the group that applies to the gate's user agent."""
     agent = (user_agent or ingestion_agent()).lower()
     delay: float | None = None
     for _agents, directives in _selected_robots_groups(robots_text, agent):
         for name, value in directives:
-            if name != "crawl-delay":
+            if name != "crawl-delay" or not DECIMAL_SECONDS.fullmatch(value):
                 continue
-            try:
-                parsed = float(value)
-            except ValueError:
-                continue
-            if math.isfinite(parsed) and parsed >= 0:
+            parsed = float(value)
+            if math.isfinite(parsed):
                 delay = parsed
     return delay
 

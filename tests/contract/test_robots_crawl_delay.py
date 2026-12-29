@@ -277,7 +277,7 @@ class RobotsCrawlDelayTests(unittest.TestCase):
     def test_parse_crawl_delay_ignores_invalid_values(self):
         from web_ingestion.policy import parse_crawl_delay
 
-        for value in ("-1", "abc", "nan", "inf", "2.5.1", ""):
+        for value in ("-1", "abc", "nan", "inf", "2.5.1", "", "1e3", "1_0", "+2", ".5", "5.", "-0"):
             with self.subTest(value=value):
                 self.assertIsNone(parse_crawl_delay(f"User-agent: *\nCrawl-delay: {value}\n"))
 
@@ -287,6 +287,14 @@ class RobotsCrawlDelayTests(unittest.TestCase):
         text = "User-agent: *\nCrawl-delay: 9\n\nUser-agent: web-ingest\nCrawl-delay: 0.5\n"
         self.assertEqual(parse_crawl_delay(text, user_agent="web-ingest"), 0.5)
         self.assertEqual(parse_crawl_delay(text, user_agent="other"), 9.0)
+
+    def test_parse_crawl_delay_matches_the_agent_product_token_before_the_slash(self):
+        from web_ingestion.policy import parse_crawl_delay
+
+        text = "User-agent: *\nCrawl-delay: 1\n\nUser-agent: gate/1.0\nCrawl-delay: 5\n"
+        self.assertEqual(parse_crawl_delay(text, user_agent="WebIngestGate/1.0"), 1.0)
+        text = "User-agent: webingestgate\nCrawl-delay: 0.5\n"
+        self.assertEqual(parse_crawl_delay(text, user_agent="WebIngestGate/1.0"), 0.5)
 
     def test_parse_crawl_delay_keeps_the_last_valid_value(self):
         from web_ingestion.policy import parse_crawl_delay

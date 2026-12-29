@@ -24,11 +24,15 @@ user agent through `_robots_groups`; the crawl delay has no such parser.
 
 1. **One group selection for robots directives.** `_selected_robots_groups` is extracted from
    `parse_content_signals` (specific matching groups before `*`) and shared by
-   `parse_content_signals` and `parse_crawl_delay`, so both read the same applicable group.
-2. **`parse_crawl_delay` parses the value as a finite non-negative float.** The helper scans the
-   selected groups in order and the last valid `crawl-delay` value wins; values that do not
-   parse, are negative or are not finite are ignored. `evaluate_robots` stores the parsed value
-   in `RobotsDecision.crawl_delay_seconds`.
+   `parse_content_signals` and `parse_crawl_delay`, so both read the same applicable group. The
+   user-agent match uses the product token before `/`, as `RobotFileParser` does, so the
+   directive group and the allow decision agree.
+2. **`parse_crawl_delay` accepts an unsigned decimal number.** The helper scans the selected
+   groups in order, accepts a value only when it matches digits with an optional decimal
+   fraction (ASCII digits, for example `2` or `0.5`) and converts it to a finite float; the last
+   valid `crawl-delay` value wins; anything else (a sign, exponent, underscore, missing
+   fraction digit, negative, non-finite or malformed value) is ignored. `evaluate_robots` stores
+   the parsed value in `RobotsDecision.crawl_delay_seconds`.
 3. **No fallback to `RobotFileParser.crawl_delay`.** The helper covers whole and fractional
    values and keeps the recorded delay and the wait decision from one source.
 

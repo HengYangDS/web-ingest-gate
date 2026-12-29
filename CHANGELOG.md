@@ -44,8 +44,9 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 - A `Crawl-delay` value with fractional decimal seconds (for example `0.5`) is now parsed and
   honored; previously `urllib.robotparser` returned no delay for it. The value is read from the
-  robots.txt group that applies to the gate's user agent (specific groups before `*`) and a
-  malformed, negative or non-finite value is ignored.
+  robots.txt group that applies to the gate's user agent (matched on the product token before
+  `/`, specific groups before `*`) and must be ASCII digits with an optional decimal fraction;
+  a malformed, signed, negative or non-finite value is ignored.
 - A redirect destination's `robots.respect_crawl_delay` wait is applied before the destination
   request: when the destination's robots decision reports a positive crawl delay, the gate waits
   that delay within the remaining request timeout after the destination's robots fetch, before
