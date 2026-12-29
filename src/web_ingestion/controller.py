@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
+import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
@@ -24,13 +25,13 @@ from .contracts import (
 )
 from .policy import (
     RobotsDecision,
-    TargetPolicy,
     canonicalize_url,
+    crawl_delay_allowed,
     final_robots,
     is_allowed_content_type,
     match_workload,
     safe_reason,
-    validate_target,
+    target_decision,
 )
 from .staging import StageStore, utc_now
 from .tdm import TdmDecision, empty_tdm, final_tdm_decision, page_tdm_decision
@@ -51,22 +52,14 @@ class IngestionController:
         browser_handler: Callable[[IngestionRequest], list[ExtractedPage]] | None = None,
         workloads: dict[str, dict[str, Any]] | None = None,
         resolver: Resolved | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.http_client = http_client or SafeHttpClient()
+        self.sleep = sleep
         self.static_extractor = static_extractor
         self.browser_handler = browser_handler
         self.workloads = workloads if workloads is not None else declarations.authorized_workloads()
         self.resolver = resolver
-
-    def _validate_target(self, url: str):
-        policy = TargetPolicy()
-        if self.resolver is not None:
-            return validate_target(url, policy=policy, resolver=self.resolver)
-        return validate_target(url, policy=policy)
-
-    @staticmethod
-    def _request_id() -> str:
-        return secrets.token_hex(12)
 
     def _record_refusal(
         self,
@@ -195,7 +188,7 @@ class IngestionController:
         return StageStore(stage_root).stage(record)
 
     def preflight(self, request: IngestionRequest, *, stage_root: Path | None = None) -> Admitted:
-        decision = self._validate_target(request.url)
+        decision = target_decision(request.url, self.resolver)
         if not decision.allowed:
             self._refuse(stage_root, request, "target", decision.reason)
         workload_id = match_workload(request, self.workloads)
@@ -246,6 +239,18 @@ class IngestionController:
                     workload_id=workload_id,
                     public_target=True,
                 )
+        delay, delay_reason = crawl_delay_allowed(robots, request.timeout_seconds)
+        if delay_reason:
+            self._refuse(
+                stage_root,
+                request,
+                "robots",
+                delay_reason,
+                workload_id=workload_id,
+                public_target=True,
+            )
+        if delay:
+            self.sleep(delay)
         try:
             target = self.http_client.fetch(
                 request.url, timeout_seconds=request.timeout_seconds, max_bytes=MAX_RESPONSE_BYTES
@@ -321,7 +326,7 @@ class IngestionController:
         route = routes.get(request.mode)
         if route is None:
             raise IngestionError(f"mode_not_routed:{request.mode}")
-        request_id = self._request_id()
+        request_id = secrets.token_hex(12)
         if route == routes.get("static"):
             try:
                 content = self.static_extractor(target.body)
@@ -387,7 +392,7 @@ class IngestionController:
         receipts: list[Path] = []
         contents: list[str] = []
         for index, page in enumerate(pages):
-            decision = self._validate_target(page.final_url)
+            decision = target_decision(page.final_url, self.resolver)
             if not decision.allowed:
                 self._record_refusal(
                     stage_root,

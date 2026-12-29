@@ -95,7 +95,7 @@ class ValidationRunTests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as directory,
             patch.multiple(validation, **fakes),
-            patch("web_ingestion.controller.validate_target", side_effect=public_target),
+            patch("web_ingestion.policy.validate_target", side_effect=public_target),
         ):
             evidence = validation.validate_authorized_workloads(Path(directory) / "e.json")
             return json.loads(evidence.read_text(encoding="utf-8"))

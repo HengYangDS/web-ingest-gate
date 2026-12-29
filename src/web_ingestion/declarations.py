@@ -47,6 +47,13 @@ def user_agent() -> str:
     return str(ingestion_policy()["robots"]["user_agent"])
 
 
+def respect_crawl_delay() -> bool:
+    value = ingestion_policy()["robots"].get("respect_crawl_delay")
+    if not isinstance(value, bool):
+        raise DeclarationError("robots respect_crawl_delay must be a boolean")
+    return value
+
+
 CONTENT_SIGNAL_NAMES = frozenset({"search", "ai-input", "ai-train"})
 
 

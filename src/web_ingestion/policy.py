@@ -162,6 +162,16 @@ def validate_target(
     return TargetDecision(True, canonical_url, "public_http_target")
 
 
+def target_decision(
+    url: str, resolver: Callable[[str], Iterable[str]] | None = None
+) -> TargetDecision:
+    """Validate one target with the declared policy and the caller's resolver."""
+    policy = TargetPolicy()
+    if resolver is not None:
+        return validate_target(url, policy=policy, resolver=resolver)
+    return validate_target(url, policy=policy)
+
+
 def validate_redirect_chain(
     urls: Iterable[str],
     *,
@@ -313,6 +323,16 @@ def final_robots(
         reason = f"content_signal_disallow:{decision.content_signal_name}"
         return decision, "final_content_signal", reason
     return decision, "", ""
+
+
+def crawl_delay_allowed(robots: RobotsDecision, timeout_seconds: float) -> tuple[float, str]:
+    """Return the wait before the page request, or a refusal reason when it exceeds the budget."""
+    delay = float(robots.crawl_delay_seconds or 0.0)
+    if not declarations.respect_crawl_delay() or delay <= 0:
+        return 0.0, ""
+    if delay > timeout_seconds:
+        return delay, "crawl_delay_exceeds_timeout"
+    return delay, ""
 
 
 def is_allowed_content_type(content_type: str | None) -> bool:

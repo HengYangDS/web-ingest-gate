@@ -42,6 +42,10 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Changed
 
+- `robots.respect_crawl_delay` is enforced: when it is true and the robots decision reports a
+  crawl delay, the gate waits that delay before the page request and refuses under `robots`
+  with reason `crawl_delay_exceeds_timeout` when the delay exceeds the request timeout;
+  previously the declared flag and the parsed delay were recorded but never applied.
 - A robots.txt fetch follows the RFC 9309 access results: a 4xx status is an unavailable file
   and the gate evaluates empty rules (access allowed), as it did for 404; a 5xx status is
   unreachable and the gate assumes complete disallow, refusing with reason

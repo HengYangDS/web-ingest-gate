@@ -18,9 +18,10 @@
     "network": { "type": "object" },
     "robots": {
       "type": "object",
-      "required": ["user_agent", "content_signal"],
+      "required": ["user_agent", "content_signal", "respect_crawl_delay"],
       "properties": {
         "user_agent": { "type": "string", "pattern": ".+" },
+        "respect_crawl_delay": { "type": "boolean" },
         "content_signal": {
           "type": "object",
           "required": ["signal", "respect_no"],
