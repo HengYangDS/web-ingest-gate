@@ -14,8 +14,18 @@ from urllib.parse import urljoin, urlsplit
 import certifi
 
 from .contracts import HttpFetch, IngestionError, RawHttpResponse, header_value
-from .policy import TargetPolicy, evaluate_robots, ingestion_agent, validate_target
+from .policy import RobotsDecision, TargetPolicy, evaluate_robots, ingestion_agent, validate_target
 from .tdm import TdmSource
+
+ROBOTS_MAX_BYTES = 512 * 1024
+
+
+def _http_status_code(reason: str) -> int | None:
+    prefix = "http_status:"
+    if not reason.startswith(prefix):
+        return None
+    code = reason[len(prefix) :]
+    return int(code) if code.isdigit() else None
 
 
 def default_transport(url: str, *, timeout_seconds: float, max_bytes: int) -> RawHttpResponse:
@@ -113,14 +123,24 @@ class SafeHttpClient:
         robots_url = f"{parts.scheme}://{parts.netloc}/robots.txt"
         agent = ingestion_agent()
         try:
-            response = self.fetch(robots_url, timeout_seconds=timeout_seconds, max_bytes=256 * 1024)
+            response = self.fetch(
+                robots_url, timeout_seconds=timeout_seconds, max_bytes=ROBOTS_MAX_BYTES
+            )
         except IngestionError as exc:
-            if str(exc) == "http_status:404":
+            status = _http_status_code(str(exc))
+            if status is not None and 400 <= status < 500:
                 return evaluate_robots(
                     "",
                     url,
                     user_agent=agent,
                     source_digest=hashlib.sha256(b"").hexdigest(),
+                )
+            if status is not None and 500 <= status < 600:
+                return RobotsDecision(
+                    False,
+                    f"robots_unreachable:http_status:{status}",
+                    None,
+                    hashlib.sha256(b"").hexdigest(),
                 )
             raise IngestionError(f"robots_unavailable:{exc}") from exc
         return evaluate_robots(

@@ -42,6 +42,11 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Changed
 
+- A robots.txt fetch follows the RFC 9309 access results: a 4xx status is an unavailable file
+  and the gate evaluates empty rules (access allowed), as it did for 404; a 5xx status is
+  unreachable and the gate assumes complete disallow, refusing with reason
+  `robots_unreachable:http_status:<code>` instead of `robots_unavailable:...`. The robots.txt
+  read budget rises from 256 KiB to 512 KiB, above the RFC 9309 parsing limit.
 - A redirect to another origin re-evaluates robots.txt and `Content-Signal` for the final
   origin after the page fetch; a denial refuses under `final_robots` or `final_content_signal`
   and the receipt records the final origin's robots decision. Previously only the requested

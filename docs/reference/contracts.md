@@ -24,7 +24,11 @@ requested URL's origin; the page request with every redirect hop validated; medi
 reservation header and HTML meta of the fetched response. Robots is decided before the page is
 fetched, and when a redirect changes the final URL, robots for the final URL is fetched and
 evaluated after the fetch and before the media-type check; the receipt records the final
-decision, its reason, the SHA-256 of the robots.txt bytes read and the crawl delay. The gate reads
+decision, its reason, the SHA-256 of the robots.txt bytes read and the crawl delay. A robots.txt
+response with a 4xx status is an unavailable file: the gate evaluates empty rules with the
+empty-file digest. A 5xx status is unreachable: the gate assumes complete disallow and refuses
+with reason `robots_unreachable:http_status:<code>`. The robots.txt read is bounded at 512 KiB.
+The gate reads
 `Content-Signal` (search, ai-input, ai-train; yes or no) from the robots.txt group that applies to
 its user agent, specific groups before `*`; `ingestion-policy.json` declares the signal it answers
 to (`ai-input`) and that a `no` refuses (`respect_no`). A refused signal at preflight writes a refusal receipt

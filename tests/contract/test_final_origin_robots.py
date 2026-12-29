@@ -105,16 +105,16 @@ class FinalOriginRobotsTests(unittest.TestCase):
         self.assertEqual(refusals[0]["stage"], "final_content_signal")
         self.assertEqual(refusals[0]["reason"], "content_signal_disallow:ai-input")
 
-    def test_cross_origin_redirect_with_unavailable_robots_is_refused_under_robots(self):
+    def test_cross_origin_redirect_with_unreachable_robots_is_refused_under_final_robots(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with self.assertRaisesRegex(IngestionError, "robots_unavailable:http_status:503"):
+            with self.assertRaisesRegex(IngestionError, "robots_unreachable:http_status:503"):
                 self._controller(_transport(other_status=503)).ingest(
                     self._request(), stage_root=root
                 )
             refusals = self._refusals(root)
         self.assertEqual(refusals[0]["stage"], "final_robots")
-        self.assertEqual(refusals[0]["reason"], "robots_unavailable:http_status:503")
+        self.assertEqual(refusals[0]["reason"], "robots_unreachable:http_status:503")
         self.assertEqual(refusals[0]["page_url"], "https://other.example/page")
 
     def test_admitted_cross_origin_page_records_the_final_origin_robots(self):
