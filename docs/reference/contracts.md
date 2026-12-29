@@ -37,15 +37,13 @@ The request timeout is one deadline for the preflight fetch sequence: the robots
 TDM file fetch, the crawl-delay checks and waits, the page fetch with its redirect chain and the
 final-origin TDM file fetch all use the time left in `timeout_seconds` measured from the start of
 the preflight fetch sequence (robots.txt and TDM file fetches keep their 15-second cap within
-that budget). For a
-browser or crawl request the Firecrawl adapter call receives the time left in `timeout_seconds`
-after the preflight fetch sequence, not a fresh full timeout; topology startup is not counted
-against that budget, and when no time remains the request refuses under `handler` with reason
-`request_timeout` before the topology starts. The
-page-level robots and TDM checks of a browser or crawl page happen after the adapter call and
-share one deadline of `timeout_seconds` measured from the start of that page's checks (each
-page starts its own deadline; the page's robots.txt and TDM fetches keep the 15-second cap within
-that budget).
+that budget). For a browser or crawl request the Firecrawl adapter call receives the time left
+in `timeout_seconds` after the preflight fetch sequence, not a fresh full timeout; topology
+startup is not counted against that budget, and when no time remains the request refuses under
+`handler` with reason `request_timeout` before the topology starts. The page-level robots and TDM
+checks of a browser or crawl page happen after the adapter call and share one deadline of
+`timeout_seconds` measured from the start of that page's checks (each page starts its own
+deadline; the page's robots.txt and TDM fetches keep the 15-second cap within that budget).
 When `robots.respect_crawl_delay` is true and the robots decision for the requested URL reports a
 positive crawl delay, the gate waits that many seconds before the page request and gives the page
 fetch the remaining request timeout; a delay that leaves no room within the request timeout

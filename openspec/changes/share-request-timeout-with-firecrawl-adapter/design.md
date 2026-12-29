@@ -34,8 +34,9 @@ deadlines; injecting a clock into `FirecrawlClient`; new receipt fields or schem
 
 - A preflight that leaves a very small positive budget gives the adapter a proportionally small
   timeout; the adapter's timeout surfaces as a handler refusal through the existing error path.
-- `Admitted` is an internal tuple alias; tests that supply `admitted` must update to five fields
-  (none currently construct it).
+- `Admitted` is an internal tuple alias; tests that supply `admitted` construct five-field
+  tuples. The zero-budget refusal writes `public_target=True` because every production caller
+  passes preflight output, which has already validated the target.
 - A default-budget preflight still leaves topology startup outside the timeout; this matches the
   existing runtime startup timeout constant.
 

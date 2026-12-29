@@ -41,7 +41,7 @@ class FirecrawlStageBudgetTests(unittest.TestCase):
             patch.object(runtime, "FirecrawlClient", Client),
             patch.object(runtime, "IngestionController", Controller),
         ):
-            outcome = runtime.stage_with_firecrawl(REQUEST, Path("/tmp/stage"), admitted=admitted)
+            outcome = runtime.stage_with_firecrawl(REQUEST, Path("stage"), admitted=admitted)
         self.assertEqual(outcome, "outcome")
         self.assertEqual(seen["timeout"], 12.5)
         self.assertEqual(seen["admitted"], admitted)
@@ -79,27 +79,29 @@ class FirecrawlStageBudgetTests(unittest.TestCase):
             patch.object(runtime, "FirecrawlClient", Client),
             patch.object(runtime, "IngestionController", Controller),
         ):
-            outcome = runtime.stage_with_firecrawl(REQUEST, Path("/tmp/stage"))
+            outcome = runtime.stage_with_firecrawl(REQUEST, Path("stage"))
         self.assertEqual(outcome, "outcome")
         self.assertEqual(events, ["preflight", "runtime", ("client", 9.0), ("ingest", admitted)])
 
     def test_exhausted_budget_refuses_before_the_topology_starts(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            with (
-                patch.object(
-                    runtime, "firecrawl_runtime", side_effect=AssertionError("runtime started")
-                ),
-                self.assertRaisesRegex(IngestionError, "request_timeout"),
-            ):
-                runtime.stage_with_firecrawl(REQUEST, root, admitted=_admitted(0.0))
-            refusals = [
-                json.loads(path.read_text(encoding="utf-8"))
-                for path in sorted((root / "refusals").glob("*.json"))
-            ]
-        self.assertEqual(refusals[0]["stage"], "handler")
-        self.assertEqual(refusals[0]["reason"], "request_timeout")
-        self.assertEqual(refusals[0]["workload_id"], "fixture-workload")
+        for remaining in (0.0, -1.0):
+            with self.subTest(remaining=remaining), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                with (
+                    patch.object(
+                        runtime, "firecrawl_runtime", side_effect=AssertionError("runtime started")
+                    ),
+                    self.assertRaisesRegex(IngestionError, "request_timeout"),
+                ):
+                    runtime.stage_with_firecrawl(REQUEST, root, admitted=_admitted(remaining))
+                refusals = [
+                    json.loads(path.read_text(encoding="utf-8"))
+                    for path in sorted((root / "refusals").glob("*.json"))
+                ]
+            self.assertEqual(refusals[0]["stage"], "handler")
+            self.assertEqual(refusals[0]["reason"], "request_timeout")
+            self.assertEqual(refusals[0]["workload_id"], "fixture-workload")
+            self.assertEqual(refusals[0]["requested_url"], "https://example.com/")
 
 
 if __name__ == "__main__":
