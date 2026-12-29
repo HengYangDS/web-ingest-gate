@@ -34,7 +34,9 @@ parsing limit of at least 500 KiB.
    returns `evaluate_robots("", url, ...)` with the empty-file digest (same as 404); a code in
    500–599 returns `RobotsDecision(allowed=False, reason="robots_unreachable:http_status:<code>",
 crawl_delay_seconds=None, source_digest=<empty-file digest>)`. Any other error keeps
-   `raise IngestionError(f"robots_unavailable:{exc}")`.
+   `raise IngestionError(f"robots_unavailable:{exc}")`. `SafeHttpClient.fetch` raises
+   `http_status:<code>` before the byte-budget check, so a 4xx or 5xx response with a large error
+   body still follows the status semantics.
 2. **The unreachable reason names RFC 9309's category and the status.** The refusal stage stays
    `robots`, `final_robots` or `page_robots` (whichever fetched the file), so existing stage
    semantics and schemas hold; the reason tells an unreachable file from a disallow rule.

@@ -25,7 +25,7 @@ def _http_status_code(reason: str) -> int | None:
     if not reason.startswith(prefix):
         return None
     code = reason[len(prefix) :]
-    return int(code) if code.isdigit() else None
+    return int(code) if code.isascii() and code.isdigit() else None
 
 
 def default_transport(url: str, *, timeout_seconds: float, max_bytes: int) -> RawHttpResponse:
@@ -89,6 +89,8 @@ class SafeHttpClient:
             except (OSError, http.client.HTTPException) as exc:
                 raise IngestionError(f"network_error:{type(exc).__name__}") from exc
             hop_headers.append(response.headers)
+            if response.status_code >= 400:
+                raise IngestionError(f"http_status:{response.status_code}")
             if len(response.body) > max_bytes:
                 raise IngestionError("response_exceeds_byte_budget")
             if response.status_code in {301, 302, 303, 307, 308}:
@@ -102,8 +104,6 @@ class SafeHttpClient:
                 current = self._admit(joined)
                 chain.append(current)
                 continue
-            if response.status_code >= 400:
-                raise IngestionError(f"http_status:{response.status_code}")
             return HttpFetch(
                 chain[0],
                 current,

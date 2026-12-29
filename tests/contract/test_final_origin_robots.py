@@ -1,3 +1,4 @@
+import hashlib
 import json
 import tempfile
 import unittest
@@ -116,6 +117,16 @@ class FinalOriginRobotsTests(unittest.TestCase):
         self.assertEqual(refusals[0]["stage"], "final_robots")
         self.assertEqual(refusals[0]["reason"], "robots_unreachable:http_status:503")
         self.assertEqual(refusals[0]["page_url"], "https://other.example/page")
+
+    def test_cross_origin_redirect_with_unavailable_robots_is_admitted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            outcome = self._controller(_transport(other_status=403)).ingest(
+                self._request(), stage_root=Path(directory)
+            )
+            receipt = json.loads(outcome.stage_receipt.read_text(encoding="utf-8"))
+        self.assertEqual(receipt["robots_decision"], "allowed")
+        self.assertEqual(receipt["robots_reason"], "robots_allowed")
+        self.assertEqual(receipt["robots_sha256"], hashlib.sha256(b"").hexdigest())
 
     def test_admitted_cross_origin_page_records_the_final_origin_robots(self):
         body = b"User-agent: *\nDisallow:\nCrawl-delay: 2\n"
