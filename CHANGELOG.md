@@ -42,6 +42,11 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Changed
 
+- The declared crawl delay of a cached redirect destination is waited before every request to
+  it (including a redirect back to the requested URL or an earlier hop), not only when the
+  destination is first evaluated; when that cached delay leaves no room in the remaining
+  request timeout the gate refuses under `hop_robots` with reason
+  `crawl_delay_exceeds_timeout` before the request.
 - A `Crawl-delay` value with fractional decimal seconds (for example `0.5`) is now parsed and
   honored; previously `urllib.robotparser` returned no delay for it. The value is read from the
   robots.txt group that applies to the gate's user agent (matched on the product token before

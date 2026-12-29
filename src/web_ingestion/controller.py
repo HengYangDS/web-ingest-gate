@@ -231,29 +231,36 @@ class IngestionController:
             self.sleep(delay)
         robots_cache = {canonicalize_url(request.url): robots}
 
+        def refuse_hop(stage: str, reason: str, url: str) -> None:
+            self._record_refusal(
+                stage_root,
+                request,
+                stage,
+                reason,
+                workload_id=workload_id,
+                public_target=True,
+                page_url=url,
+                public_page=True,
+            )
+            raise HopRobotsRefusal(reason)
+
         def check_destination(url: str, remaining: float) -> None:
             canonical = canonicalize_url(url)
-            if canonical in robots_cache:
-                return
-            decision, stage, reason, delay = destination_robots(
-                self.http_client, canonical, remaining
-            )
-            if stage:
-                self._record_refusal(
-                    stage_root,
-                    request,
-                    stage,
-                    reason,
-                    workload_id=workload_id,
-                    public_target=True,
-                    page_url=url,
-                    public_page=True,
+            decision = robots_cache.get(canonical)
+            if decision is None:
+                decision, stage, reason, delay = destination_robots(
+                    self.http_client, canonical, remaining
                 )
-                raise HopRobotsRefusal(reason)
-            assert decision is not None
+                if stage:
+                    refuse_hop(stage, reason, url)
+                assert decision is not None
+                robots_cache[canonical] = decision
+            else:
+                delay, reason = crawl_delay_allowed(decision, remaining)
+                if reason:
+                    refuse_hop("hop_robots", reason, url)
             if delay:
                 self.sleep(delay)
-            robots_cache[canonical] = decision
 
         try:
             target = self.http_client.fetch(

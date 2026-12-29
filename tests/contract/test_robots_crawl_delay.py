@@ -230,7 +230,7 @@ class RobotsCrawlDelayTests(unittest.TestCase):
         self.assertNotIn("sleep", [event[0] for event in events])
         self.assertIn("https://other.example/page", [event[1] for event in events])
 
-    def test_cached_destination_is_not_waited_again(self):
+    def test_cached_destination_is_waited_on_every_request(self):
         events = []
 
         def transport(url, *, timeout_seconds, max_bytes):
@@ -253,7 +253,48 @@ class RobotsCrawlDelayTests(unittest.TestCase):
             with self.assertRaisesRegex(IngestionError, "redirect_limit_exceeded"):
                 self._controller(transport, events).ingest(self._request(), stage_root=root)
         sleeps = [event for event in events if event[0] == "sleep"]
-        self.assertEqual(sleeps, [("sleep", 2.0), ("sleep", 2.0)])
+        self.assertEqual(sleeps, [("sleep", 2.0)] * 6)
+
+    def test_cached_destination_delay_without_room_refuses_before_the_request(self):
+        from types import SimpleNamespace
+
+        from web_ingestion import policy as policy_module
+        from web_ingestion import transport as transport_module
+
+        clock = SimpleNamespace(now=0.0)
+        events = []
+
+        def transport(url, *, timeout_seconds, max_bytes):
+            events.append(("fetch", url, round(timeout_seconds, 1)))
+            if url.endswith("/robots.txt"):
+                return RawHttpResponse(
+                    url,
+                    200,
+                    {"content-type": "text/plain"},
+                    b"User-agent: *\nDisallow:\nCrawl-delay: 4\n",
+                )
+            if url.endswith("/.well-known/tdmrep.json"):
+                return RawHttpResponse(url, 404, {}, b"")
+            if url == "https://example.com/loop":
+                clock.now += 20.0
+                return RawHttpResponse(url, 302, {"Location": "https://example.com/"}, b"")
+            return RawHttpResponse(url, 302, {"Location": "https://example.com/loop"}, b"")
+
+        controller = self._clocked_controller(transport, clock, events)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with (
+                mock.patch.object(transport_module, "time", self._fake_time(clock)),
+                mock.patch.object(policy_module, "time", self._fake_time(clock)),
+            ):
+                with self.assertRaisesRegex(IngestionError, "crawl_delay_exceeds_timeout"):
+                    controller.ingest(self._request(), stage_root=root)
+            refusals = self._refusals(root)
+        sleeps = [event for event in events if event[0] == "sleep"]
+        self.assertEqual(sleeps, [("sleep", 4.0), ("sleep", 4.0)])
+        self.assertEqual(refusals[0]["stage"], "hop_robots")
+        self.assertEqual(refusals[0]["reason"], "crawl_delay_exceeds_timeout")
+        self.assertEqual(refusals[0]["page_url"], "https://example.com/")
 
     def test_fractional_crawl_delay_waits_before_the_page_request(self):
         from web_ingestion.policy import evaluate_robots

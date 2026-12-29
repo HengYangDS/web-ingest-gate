@@ -42,7 +42,10 @@ the gate waits the destination's positive crawl delay within the remaining reque
 the destination's robots fetch, before the destination request; a delay that leaves no room in
 that remaining budget refuses under `hop_robots` with reason `crawl_delay_exceeds_timeout` and
 the destination as `page_url`, before the destination request.
-A destination already evaluated in the same admission is not waited again.
+A destination already evaluated in the same admission is not fetched again for robots or
+`Content-Signal`, but its declared crawl delay is waited before every request to it,
+including a redirect back to the requested URL or an earlier hop; when that cached delay
+leaves no room in the remaining request timeout the same `hop_robots` refusal applies.
 The gate reads
 `Content-Signal` (search, ai-input, ai-train; yes or no) from the robots.txt group that applies to
 its user agent, specific groups before `*`; `ingestion-policy.json` declares the signal it answers
