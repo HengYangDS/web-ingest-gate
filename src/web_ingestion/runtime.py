@@ -15,8 +15,9 @@ from pathlib import Path
 from typing import Any
 
 from .adapters.firecrawl import FirecrawlClient
-from .contracts import ExtractedPage, IngestionOutcome, IngestionRequest
+from .contracts import ExtractedPage, IngestionError, IngestionOutcome, IngestionRequest
 from .controller import Admitted, IngestionController
+from .staging import record_request_refusal
 from .supply_chain.provenance import pinned_reference, verify_image_records
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -189,8 +190,21 @@ def stage_with_firecrawl(
     request: IngestionRequest, stage_root: Path, *, admitted: Admitted | None = None
 ) -> IngestionOutcome:
     """Stage one admitted browser or crawl request through a disposable Firecrawl topology."""
+    if admitted is None:
+        admitted = IngestionController().preflight(request, stage_root=stage_root)
+    remaining = admitted[4]
+    if remaining <= 0:
+        record_request_refusal(
+            stage_root,
+            request,
+            "handler",
+            "request_timeout",
+            workload_id=admitted[3],
+            public_target=True,
+        )
+        raise IngestionError("request_timeout")
     with firecrawl_runtime() as endpoint:
-        client = FirecrawlClient(endpoint, timeout_seconds=request.timeout_seconds)
+        client = FirecrawlClient(endpoint, timeout_seconds=remaining)
 
         def browser_handler(admitted: IngestionRequest) -> list[ExtractedPage]:
             if admitted.mode == "crawl":

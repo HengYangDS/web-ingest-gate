@@ -367,7 +367,8 @@ class RobotsCrawlDelayTests(unittest.TestCase):
 
         controller = self._clocked_controller(transport, clock, events)
         with tempfile.TemporaryDirectory() as directory:
-            controller.ingest(self._request(), stage_root=Path(directory))
+            admitted = controller.preflight(self._request(), stage_root=Path(directory))
+        self.assertEqual(admitted[4], 12.0)
         self.assertEqual(
             events,
             [

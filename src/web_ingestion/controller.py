@@ -38,7 +38,7 @@ from .tdm import TdmDecision, empty_tdm, final_tdm_decision, page_tdm_decision
 from .transport import SafeHttpClient
 
 Resolved = Callable[[str], Iterable[str]]
-Admitted = tuple[HttpFetch, RobotsDecision, TdmDecision, str]
+Admitted = tuple[HttpFetch, RobotsDecision, TdmDecision, str, float]
 
 
 class IngestionController:
@@ -308,7 +308,7 @@ class IngestionController:
                     workload_id=workload_id,
                     public_target=True,
                 )
-        return target, robots, tdm, workload_id
+        return target, robots, tdm, workload_id, max(0.0, left())
 
     def ingest(
         self,
@@ -317,7 +317,7 @@ class IngestionController:
         stage_root: Path,
         admitted: Admitted | None = None,
     ) -> IngestionOutcome:
-        target, robots, tdm, workload_id = (
+        target, robots, tdm, workload_id, _remaining = (
             admitted if admitted is not None else self.preflight(request, stage_root=stage_root)
         )
         routes = declarations.mode_routes()

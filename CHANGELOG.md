@@ -51,6 +51,10 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
   fetch and check received its own budget derived from the full timeout. The page-level robots
   and TDM checks of each browser or crawl page also share one `timeout_seconds` deadline per
   page, measured from the start of that page's checks.
+- The Firecrawl adapter call for a browser or crawl request receives the time left in
+  `timeout_seconds` after the preflight fetch sequence instead of a fresh full timeout; when no
+  time remains the request refuses under `handler` with reason `request_timeout` before the
+  topology starts.
 - The declared crawl delay of a cached redirect destination is waited before every request to
   it (including a redirect back to the requested URL or an earlier hop), not only when the
   destination is first evaluated; when that cached delay leaves no room in the remaining
