@@ -36,7 +36,8 @@ signed, negative or non-finite value is ignored.
 The request timeout is one deadline for the preflight fetch sequence: the robots.txt fetch, the
 TDM file fetch, the crawl-delay checks and waits, the page fetch with its redirect chain and the
 final-origin TDM file fetch all use the time left in `timeout_seconds` measured from the start of
-preflight (robots.txt and TDM file fetches keep their 15-second cap within that budget). The
+the preflight fetch sequence (robots.txt and TDM file fetches keep their 15-second cap within
+that budget). The
 page-level robots and TDM checks of browser or crawl pages happen after the adapter call and
 keep their own per-check budgets.
 When `robots.respect_crawl_delay` is true and the robots decision for the requested URL reports a
