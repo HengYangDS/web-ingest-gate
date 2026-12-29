@@ -23,10 +23,12 @@ crawl-delay and final-origin test files are at or near the 500 effective-line ce
 redirect loop whose second request returns to the cached requested URL. For the boundary test,
 inject the controller `clock` and patch the module `time` used by `transport` and `policy` with
 the same fake clock; the controller's `sleep` advances it.
-The robots delay is 4 s, the request timeout 30 s, and the two transports advance the clock so
-the cached hop sees remaining 4.0 s and refuses. For the false-declaration test, patch
-`declarations.respect_crawl_delay` to false and assert no sleeps while the loop runs to
-`redirect_limit_exceeded`.
+The robots delay is 4 s, the request timeout 30 s; the two transports advance the clock and the
+second 4.0 s sleep adds to the elapsed time, so the cached hop sees remaining 4.0 s and refuses.
+Both tests assert that `robots.txt` was fetched twice (preflight and the new `/loop` destination),
+pinning the cached revisit as a cache hit, and both use the fake clock. For the false-declaration
+test, patch `declarations.respect_crawl_delay` to false and assert no sleeps while the loop runs
+to `redirect_limit_exceeded`.
 
 ## Risks / Trade-offs
 

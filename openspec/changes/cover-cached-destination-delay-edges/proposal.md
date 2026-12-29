@@ -3,9 +3,9 @@
 ## Why
 
 The cached-destination crawl-delay change recorded two unverified boundaries: the cached-path
-`delay == remaining` refusal and `respect_crawl_delay: false` on a cache hit were exercised only
-through the shared `crawl_delay_allowed` helper, not through the controller's cached-destination
-branch. A regression in that branch could pass the suite.
+`delay == remaining` refusal (the equality boundary was exercised only at the preflight `robots`
+stage) and `respect_crawl_delay: false` on a cache hit were not exercised through the
+controller's cached-destination branch. A regression in that branch could pass the suite.
 
 ## What Changes
 
