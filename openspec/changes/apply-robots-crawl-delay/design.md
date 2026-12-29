@@ -29,9 +29,10 @@ no code reads that field.
 1. **A declaration reader.** `declarations.respect_crawl_delay()` returns the boolean
    `robots.respect_crawl_delay` and raises `DeclarationError` when it is not a boolean. The
    `ingestion-policy` schema gains the field under `robots` and requires it.
-2. **The wait sits in `preflight` before the page fetch.** After the robots, content-signal and
-   TDM checks, when `respect_crawl_delay()` is true and
-   `robots.crawl_delay_seconds > 0`:
+2. **The wait sits in `preflight` before the page fetch.** After the robots and content-signal
+   checks, when `respect_crawl_delay()` is true and `robots.crawl_delay_seconds > 0`, the delay
+   decision and an over-budget refusal come before the TDM file fetch, while the sleep itself
+   comes after it, just before the page request:
    - if the delay does not leave room within `request.timeout_seconds` (delay greater than or
      equal to the timeout), `preflight` refuses under `robots` with reason
      `crawl_delay_exceeds_timeout` before the TDM file fetch (no TDM or page request is made);
@@ -50,6 +51,8 @@ no code reads that field.
   the declared policy instead of silently ignoring it.
 - [Browser and crawl pages are fetched by Firecrawl after the wait] → the gate only delays its
   own page request; adapter-side throttling stays out of scope and is recorded as a limit.
+- [The request timeout bounds the page fetch, not the whole admission] → robots, TDM and
+  final-origin checks keep their own budgets; this pre-existing limit is unchanged.
 
 ## Migration
 
