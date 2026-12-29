@@ -244,7 +244,7 @@ class IngestionController:
             decision = robots_cache.get(canonical)
             if decision is None:
                 decision, stage, reason, delay = destination_robots(
-                    self.http_client, canonical, remaining
+                    self.http_client, canonical, remaining, clock=self.clock
                 )
                 if stage:
                     refuse_hop(stage, reason, url)

@@ -259,9 +259,6 @@ class RobotsCrawlDelayTests(unittest.TestCase):
     def test_cached_destination_delay_without_room_refuses_before_the_request(self):
         from types import SimpleNamespace
 
-        from web_ingestion import policy as policy_module
-        from web_ingestion import transport as transport_module
-
         clock = SimpleNamespace(now=0.0)
         events = []
 
@@ -284,12 +281,8 @@ class RobotsCrawlDelayTests(unittest.TestCase):
         controller = self._clocked_controller(transport, clock, events)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with (
-                mock.patch.object(transport_module, "time", self._fake_time(clock)),
-                mock.patch.object(policy_module, "time", self._fake_time(clock)),
-            ):
-                with self.assertRaisesRegex(IngestionError, "crawl_delay_exceeds_timeout"):
-                    controller.ingest(self._request(), stage_root=root)
+            with self.assertRaisesRegex(IngestionError, "crawl_delay_exceeds_timeout"):
+                controller.ingest(self._request(), stage_root=root)
             refusals = self._refusals(root)
         sleeps = [event for event in events if event[0] == "sleep"]
         self.assertEqual(sleeps, [("sleep", 4.0), ("sleep", 4.0)])
@@ -347,9 +340,6 @@ class RobotsCrawlDelayTests(unittest.TestCase):
     def test_preflight_fetches_share_one_request_timeout(self):
         from types import SimpleNamespace
 
-        from web_ingestion import policy as policy_module
-        from web_ingestion import transport as transport_module
-
         clock = SimpleNamespace(now=0.0)
         events = []
 
@@ -374,11 +364,7 @@ class RobotsCrawlDelayTests(unittest.TestCase):
             )
 
         controller = self._clocked_controller(transport, clock, events)
-        with (
-            mock.patch.object(transport_module, "time", self._fake_time(clock)),
-            mock.patch.object(policy_module, "time", self._fake_time(clock)),
-            tempfile.TemporaryDirectory() as directory,
-        ):
+        with tempfile.TemporaryDirectory() as directory:
             controller.ingest(self._request(), stage_root=Path(directory))
         self.assertEqual(
             events,
@@ -392,9 +378,6 @@ class RobotsCrawlDelayTests(unittest.TestCase):
 
     def test_slow_tdm_fetch_makes_the_crawl_delay_refuse_before_the_page(self):
         from types import SimpleNamespace
-
-        from web_ingestion import policy as policy_module
-        from web_ingestion import transport as transport_module
 
         clock = SimpleNamespace(now=0.0)
         events = []
@@ -421,12 +404,8 @@ class RobotsCrawlDelayTests(unittest.TestCase):
         controller = self._clocked_controller(transport, clock, events)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with (
-                mock.patch.object(transport_module, "time", self._fake_time(clock)),
-                mock.patch.object(policy_module, "time", self._fake_time(clock)),
-            ):
-                with self.assertRaisesRegex(IngestionError, "crawl_delay_exceeds_timeout"):
-                    controller.ingest(self._request(), stage_root=root)
+            with self.assertRaisesRegex(IngestionError, "crawl_delay_exceeds_timeout"):
+                controller.ingest(self._request(), stage_root=root)
             refusals = self._refusals(root)
         self.assertNotIn("sleep", [event[0] for event in events])
         self.assertNotIn("https://example.com/", [event[1] for event in events])
@@ -435,9 +414,6 @@ class RobotsCrawlDelayTests(unittest.TestCase):
 
     def test_final_origin_tdm_fetch_uses_the_remaining_request_timeout(self):
         from types import SimpleNamespace
-
-        from web_ingestion import policy as policy_module
-        from web_ingestion import transport as transport_module
 
         clock = SimpleNamespace(now=0.0)
         events = []
@@ -463,11 +439,7 @@ class RobotsCrawlDelayTests(unittest.TestCase):
             return RawHttpResponse(url, 404, {}, b"")
 
         controller = self._clocked_controller(transport, clock, events)
-        with (
-            mock.patch.object(transport_module, "time", self._fake_time(clock)),
-            mock.patch.object(policy_module, "time", self._fake_time(clock)),
-            tempfile.TemporaryDirectory() as directory,
-        ):
+        with tempfile.TemporaryDirectory() as directory:
             controller.ingest(self._request(), stage_root=Path(directory))
         self.assertIn(("fetch", "https://other.example/.well-known/tdmrep.json", 10.0), events)
 
@@ -477,7 +449,9 @@ class RobotsCrawlDelayTests(unittest.TestCase):
             clock.now += seconds
 
         return IngestionController(
-            http_client=SafeHttpClient(resolver=PUBLIC_RESOLVER, transport=transport),
+            http_client=SafeHttpClient(
+                resolver=PUBLIC_RESOLVER, transport=transport, clock=lambda: clock.now
+            ),
             static_extractor=lambda _: "Useful fixture body with sufficient quality.",
             workloads=_workloads(),
             resolver=PUBLIC_RESOLVER,
@@ -485,18 +459,8 @@ class RobotsCrawlDelayTests(unittest.TestCase):
             clock=lambda: clock.now,
         )
 
-    def _fake_time(self, clock):
-        class FakeTime:
-            def monotonic(self):
-                return clock.now
-
-        return FakeTime()
-
     def test_destination_budget_is_measured_after_its_robots_fetch(self):
         from types import SimpleNamespace
-
-        from web_ingestion import policy as policy_module
-        from web_ingestion import transport as transport_module
 
         clock = SimpleNamespace(now=0.0)
         events = []
@@ -521,11 +485,7 @@ class RobotsCrawlDelayTests(unittest.TestCase):
             )
 
         controller = self._clocked_controller(transport, clock, events)
-        with (
-            mock.patch.object(transport_module, "time", self._fake_time(clock)),
-            mock.patch.object(policy_module, "time", self._fake_time(clock)),
-            tempfile.TemporaryDirectory() as directory,
-        ):
+        with tempfile.TemporaryDirectory() as directory:
             controller.ingest(self._request(), stage_root=Path(directory))
         page = [event for event in events if event[1] == "https://other.example/page"]
         self.assertEqual(page, [("fetch", "https://other.example/page", 16.0)])
@@ -533,9 +493,6 @@ class RobotsCrawlDelayTests(unittest.TestCase):
 
     def test_destination_delay_against_post_robots_budget_refuses_without_sleep(self):
         from types import SimpleNamespace
-
-        from web_ingestion import policy as policy_module
-        from web_ingestion import transport as transport_module
 
         clock = SimpleNamespace(now=0.0)
         events = []
@@ -562,12 +519,8 @@ class RobotsCrawlDelayTests(unittest.TestCase):
         controller = self._clocked_controller(transport, clock, events)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with (
-                mock.patch.object(transport_module, "time", self._fake_time(clock)),
-                mock.patch.object(policy_module, "time", self._fake_time(clock)),
-            ):
-                with self.assertRaisesRegex(IngestionError, "crawl_delay_exceeds_timeout"):
-                    controller.ingest(self._request(), stage_root=root)
+            with self.assertRaisesRegex(IngestionError, "crawl_delay_exceeds_timeout"):
+                controller.ingest(self._request(), stage_root=root)
             refusals = self._refusals(root)
         self.assertNotIn("sleep", [event[0] for event in events])
         self.assertNotIn("https://other.example/page", [event[1] for event in events])

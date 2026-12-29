@@ -60,9 +60,11 @@ class SafeHttpClient:
         *,
         resolver: Callable[[str], Iterable[str]] | None = None,
         transport: Callable[..., RawHttpResponse] = default_transport,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.resolver = resolver
         self.transport = transport
+        self.clock = clock
 
     def _admit(self, url: str) -> str:
         kwargs = {"policy": TargetPolicy()}
@@ -81,18 +83,18 @@ class SafeHttpClient:
         max_bytes: int,
         robot_check: Callable[[str, float], None] | None = None,
     ) -> HttpFetch:
-        started = time.monotonic()
+        started = self.clock()
         current = self._admit(url)
         chain = [current]
         hop_headers: list[dict[str, str]] = []
         first = True
         for _ in range(6):
-            remaining = timeout_seconds - (time.monotonic() - started)
+            remaining = timeout_seconds - (self.clock() - started)
             if remaining <= 0:
                 raise IngestionError("request_timeout")
             if not first and robot_check is not None:
                 robot_check(current, remaining)
-                remaining = timeout_seconds - (time.monotonic() - started)
+                remaining = timeout_seconds - (self.clock() - started)
                 if remaining <= 0:
                     raise IngestionError("request_timeout")
             first = False

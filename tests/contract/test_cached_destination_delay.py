@@ -69,10 +69,6 @@ class CachedDestinationDelayTests(unittest.TestCase):
 
     def test_cached_destination_delay_equal_to_remaining_refuses(self):
         from types import SimpleNamespace
-        from unittest import mock
-
-        from web_ingestion import policy as policy_module
-        from web_ingestion import transport as transport_module
 
         clock = SimpleNamespace(now=0.0)
         sleeps = []
@@ -84,7 +80,9 @@ class CachedDestinationDelayTests(unittest.TestCase):
 
         controller = IngestionController(
             http_client=SafeHttpClient(
-                resolver=PUBLIC_RESOLVER, transport=_loop_transport(clock, calls)
+                resolver=PUBLIC_RESOLVER,
+                transport=_loop_transport(clock, calls),
+                clock=lambda: clock.now,
             ),
             static_extractor=lambda _: "Useful fixture body with sufficient quality.",
             workloads=_workloads(),
@@ -92,14 +90,9 @@ class CachedDestinationDelayTests(unittest.TestCase):
             sleep=sleep,
             clock=lambda: clock.now,
         )
-        fake_time = SimpleNamespace(monotonic=lambda: clock.now)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with (
-                mock.patch.object(transport_module, "time", fake_time),
-                mock.patch.object(policy_module, "time", fake_time),
-                self.assertRaisesRegex(IngestionError, "crawl_delay_exceeds_timeout"),
-            ):
+            with self.assertRaisesRegex(IngestionError, "crawl_delay_exceeds_timeout"):
                 controller.ingest(self._request(), stage_root=root)
             refusals = self._refusals(root)
         self.assertEqual(sleeps, [4.0, 4.0])
@@ -113,15 +106,15 @@ class CachedDestinationDelayTests(unittest.TestCase):
         from unittest import mock
 
         from web_ingestion import declarations
-        from web_ingestion import policy as policy_module
-        from web_ingestion import transport as transport_module
 
         clock = SimpleNamespace(now=0.0)
         sleeps = []
         calls = []
         controller = IngestionController(
             http_client=SafeHttpClient(
-                resolver=PUBLIC_RESOLVER, transport=_loop_transport(None, calls)
+                resolver=PUBLIC_RESOLVER,
+                transport=_loop_transport(None, calls),
+                clock=lambda: clock.now,
             ),
             static_extractor=lambda _: "Useful fixture body with sufficient quality.",
             workloads=_workloads(),
@@ -129,11 +122,8 @@ class CachedDestinationDelayTests(unittest.TestCase):
             sleep=sleeps.append,
             clock=lambda: clock.now,
         )
-        fake_time = SimpleNamespace(monotonic=lambda: clock.now)
         with (
             mock.patch.object(declarations, "respect_crawl_delay", return_value=False),
-            mock.patch.object(transport_module, "time", fake_time),
-            mock.patch.object(policy_module, "time", fake_time),
             tempfile.TemporaryDirectory() as directory,
             self.assertRaisesRegex(IngestionError, "redirect_limit_exceeded"),
         ):
