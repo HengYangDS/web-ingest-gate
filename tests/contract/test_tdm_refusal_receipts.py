@@ -317,7 +317,7 @@ class TdmRefusalReceiptTests(unittest.TestCase):
                 self.timeouts.append(("tdm", url, timeout_seconds))
                 self.calls.append(("tdm", url))
                 if timeout_seconds <= 0:
-                    raise IngestionError("request_timeout")
+                    raise IngestionError("tdm_unavailable:request_timeout")
                 return TdmSource(self.tdm_text, "e" * 64)
 
         return TimedClient()
@@ -327,7 +327,7 @@ class TdmRefusalReceiptTests(unittest.TestCase):
             now = 0.0
 
         clock = Clock()
-        client = self._timed_page_client(clock, "https://example.com/one", 20.0)
+        client = self._timed_page_client(clock, "https://example.com/one", 2.0)
         purpose = "validate page deadline"
         workloads = _workloads(mode="crawl", purpose=purpose)
         workloads["fixture-workload"]["max_pages"] = 2
@@ -342,7 +342,7 @@ class TdmRefusalReceiptTests(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as directory:
             outcome = controller.ingest(
-                self._request(mode="crawl", purpose=purpose, max_pages=2),
+                self._request(mode="crawl", purpose=purpose, max_pages=2, timeout_seconds=12),
                 stage_root=Path(directory),
             )
         timeouts = {
@@ -350,10 +350,10 @@ class TdmRefusalReceiptTests(unittest.TestCase):
             for kind, url, timeout in client.timeouts
             if url in ("https://example.com/one", "https://example.com/two")
         }
-        self.assertEqual(timeouts[("robots", "https://example.com/one")], 15.0)
+        self.assertEqual(timeouts[("robots", "https://example.com/one")], 12.0)
         self.assertEqual(timeouts[("tdm", "https://example.com/one")], 10.0)
-        self.assertEqual(timeouts[("robots", "https://example.com/two")], 15.0)
-        self.assertEqual(timeouts[("tdm", "https://example.com/two")], 15.0)
+        self.assertEqual(timeouts[("robots", "https://example.com/two")], 12.0)
+        self.assertEqual(timeouts[("tdm", "https://example.com/two")], 12.0)
         self.assertEqual(len(outcome.stage_receipts), 2)
 
     def test_page_robots_exhausting_the_page_deadline_refuses_page_tdm(self):
@@ -381,7 +381,7 @@ class TdmRefusalReceiptTests(unittest.TestCase):
             )
             refusals = self._refusals(root)
         page_refusal = next(refusal for refusal in refusals if refusal["stage"] == "page_tdm")
-        self.assertEqual(page_refusal["reason"], "request_timeout")
+        self.assertEqual(page_refusal["reason"], "tdm_unavailable:request_timeout")
         self.assertEqual(page_refusal["page_url"], "https://example.com/one")
         self.assertEqual(len(outcome.stage_receipts), 1)
         self.assertIn(

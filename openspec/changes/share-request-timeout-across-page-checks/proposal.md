@@ -32,5 +32,5 @@ None. `skip_specs: true` applies.
 
 ## Impact
 
-`src/web_ingestion/controller.py`, `tests/contract/test_refusal_receipts.py` or
-`tests/contract/test_tdm_refusal_receipts.py`, `docs/reference/contracts.md`, `CHANGELOG.md`.
+`src/web_ingestion/controller.py`, `tests/contract/test_tdm_refusal_receipts.py`,
+`docs/reference/contracts.md`, `CHANGELOG.md`.
