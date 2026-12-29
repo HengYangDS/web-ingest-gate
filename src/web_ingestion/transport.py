@@ -73,12 +73,23 @@ class SafeHttpClient:
             raise IngestionError(decision.reason)
         return decision.canonical_url
 
-    def fetch(self, url: str, *, timeout_seconds: float, max_bytes: int) -> HttpFetch:
+    def fetch(
+        self,
+        url: str,
+        *,
+        timeout_seconds: float,
+        max_bytes: int,
+        robot_check: Callable[[str], None] | None = None,
+    ) -> HttpFetch:
         started = time.monotonic()
         current = self._admit(url)
         chain = [current]
         hop_headers: list[dict[str, str]] = []
+        first = True
         for _ in range(6):
+            if not first and robot_check is not None:
+                robot_check(current)
+            first = False
             remaining = timeout_seconds - (time.monotonic() - started)
             if remaining <= 0:
                 raise IngestionError("request_timeout")

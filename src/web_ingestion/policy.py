@@ -300,28 +300,22 @@ def safe_reason(reason: str) -> str:
     return reason
 
 
-def final_robots(
-    client,
-    request_url: str,
-    final_url: str,
-    robots: RobotsDecision,
-    timeout_seconds: float,
-) -> tuple[RobotsDecision, str, str]:
-    """Evaluate robots for the final URL when a redirect changed it.
+def destination_robots(
+    client, url: str, timeout_seconds: float
+) -> tuple[RobotsDecision | None, str, str]:
+    """Evaluate robots for a redirect destination before its request.
 
     Returns the decision, the refusal stage (empty when allowed) and the refusal reason.
     """
-    if canonicalize_url(final_url) == canonicalize_url(request_url):
-        return robots, "", ""
     try:
-        decision = client.fetch_robots(final_url, timeout_seconds=min(15.0, timeout_seconds))
+        decision = client.fetch_robots(url, timeout_seconds=min(15.0, timeout_seconds))
     except IngestionError as exc:
-        return robots, "final_robots", str(exc)
+        return None, "hop_robots", str(exc)
     if not decision.allowed:
-        return decision, "final_robots", decision.reason
+        return decision, "hop_robots", decision.reason
     if not decision.content_signal_allowed:
         reason = f"content_signal_disallow:{decision.content_signal_name}"
-        return decision, "final_content_signal", reason
+        return decision, "hop_content_signal", reason
     return decision, "", ""
 
 

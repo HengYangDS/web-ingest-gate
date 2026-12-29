@@ -39,7 +39,7 @@ class _FakeHttpClient:
         self.calls.append(("tdm", url))
         return TdmSource(self.tdm_text, "e" * 64)
 
-    def fetch(self, url: str, *, timeout_seconds: float, max_bytes: int):
+    def fetch(self, url: str, *, timeout_seconds: float, max_bytes: int, robot_check=None):
         self.calls.append(("fetch", url))
         return self.response
 
@@ -165,7 +165,7 @@ class RefusalReceiptTests(unittest.TestCase):
         from web_ingestion import ExtractedPage, IngestionController, IngestionError
 
         class FailingFetch(_FakeHttpClient):
-            def fetch(self, url: str, *, timeout_seconds: float, max_bytes: int):
+            def fetch(self, url: str, *, timeout_seconds: float, max_bytes: int, robot_check=None):
                 raise IngestionError("http_status:500")
 
         class FailingExtractor:
@@ -402,7 +402,7 @@ class RefusalReceiptTests(unittest.TestCase):
         from web_ingestion import IngestionController, IngestionError
 
         class PrivateRedirect(_FakeHttpClient):
-            def fetch(self, url: str, *, timeout_seconds: float, max_bytes: int):
+            def fetch(self, url: str, *, timeout_seconds: float, max_bytes: int, robot_check=None):
                 self.calls.append(("fetch", url))
                 raise IngestionError("blocked_ip:10.0.0.7")
 

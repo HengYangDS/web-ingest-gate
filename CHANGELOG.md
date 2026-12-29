@@ -52,10 +52,14 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
   unreachable and the gate assumes complete disallow, refusing with reason
   `robots_unreachable:http_status:<code>` instead of `robots_unavailable:...`. The robots.txt
   read budget rises from 256 KiB to 512 KiB, above the RFC 9309 parsing limit.
-- A redirect to another origin re-evaluates robots.txt and `Content-Signal` for the final
-  origin after the page fetch; a denial refuses under `final_robots` or `final_content_signal`
-  and the receipt records the final origin's robots decision. Previously only the requested
-  origin's robots applied.
+- Robots.txt and `Content-Signal` are evaluated for every redirect destination after target
+  validation and before the destination request, so an intermediate or final destination whose
+  robots refuses it is never requested; a refusal is recorded under `hop_robots` or
+  `hop_content_signal` with the destination as `page_url`, and the admitted receipt records the
+  final destination's robots decision. Previously the final destination's body was fetched
+  before its robots decision and intermediate destinations were not checked at all; refusal
+  receipts written before this change keep the `final_robots` and `final_content_signal` stage
+  names.
 - A browser or crawl adapter handler failure (`OSError`, `AdapterError` from the Firecrawl
   adapter, or a JSON/UTF-8 decoding error) is a refusal under `handler` with reason
   `handler_error:<ExceptionType>` and a refusal receipt; previously the exception escaped the

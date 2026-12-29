@@ -23,6 +23,7 @@ from .policy import (
     STAGE_REQUIRED_FIELDS,
     PromotionError,
     is_allowed_content_type,
+    safe_reason,
 )
 from .schema import require_valid_named
 
@@ -53,6 +54,38 @@ def validate_stage_record(record: dict[str, object]) -> None:
             )
         if not isinstance(record.get("purpose"), str) or not str(record["purpose"]).strip():
             raise PromotionError("operational stage record needs a non-empty purpose")
+
+
+def record_request_refusal(
+    stage_root: Path | None,
+    request: Any,
+    stage: str,
+    reason: str,
+    *,
+    workload_id: str | None = None,
+    public_target: bool = False,
+    page_url: str | None = None,
+    public_page: bool = False,
+) -> None:
+    """Write one refusal receipt for a request; no target URL enters it unless validated public."""
+    if stage_root is None:
+        return
+    options: dict[str, Any] = {}
+    if public_target:
+        options["requested_url"] = request.url
+    if page_url is not None:
+        options["page_url_sha256"] = hashlib.sha256(page_url.encode("utf-8")).hexdigest()
+        if public_page:
+            options["page_url"] = page_url
+    StageStore(stage_root).record_refusal(
+        stage=stage,
+        reason=safe_reason(reason),
+        requested_url_sha256=hashlib.sha256(request.url.encode("utf-8")).hexdigest(),
+        purpose=request.purpose,
+        mode=request.mode,
+        workload_id=workload_id,
+        **options,
+    )
 
 
 class StageStore:

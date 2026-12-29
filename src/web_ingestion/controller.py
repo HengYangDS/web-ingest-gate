@@ -17,6 +17,7 @@ from .contracts import (
     MAX_RESPONSE_BYTES,
     AdapterError,
     ExtractedPage,
+    HopRobotsRefusal,
     HttpFetch,
     IngestionError,
     IngestionOutcome,
@@ -27,13 +28,12 @@ from .policy import (
     RobotsDecision,
     canonicalize_url,
     crawl_delay_allowed,
-    final_robots,
+    destination_robots,
     is_allowed_content_type,
     match_workload,
-    safe_reason,
     target_decision,
 )
-from .staging import StageStore, utc_now
+from .staging import StageStore, record_request_refusal, utc_now
 from .tdm import TdmDecision, empty_tdm, final_tdm_decision, page_tdm_decision
 from .transport import SafeHttpClient
 
@@ -67,31 +67,9 @@ class IngestionController:
         request: IngestionRequest,
         stage: str,
         reason: str,
-        *,
-        workload_id: str | None = None,
-        public_target: bool = False,
-        page_url: str | None = None,
-        public_page: bool = False,
+        **options: Any,
     ) -> None:
-        if stage_root is None:
-            return
-        reason = safe_reason(reason)
-        options: dict[str, Any] = {}
-        if public_target:
-            options["requested_url"] = request.url
-        if page_url is not None:
-            options["page_url_sha256"] = hashlib.sha256(page_url.encode("utf-8")).hexdigest()
-            if public_page:
-                options["page_url"] = page_url
-        StageStore(stage_root).record_refusal(
-            stage=stage,
-            reason=reason,
-            requested_url_sha256=hashlib.sha256(request.url.encode("utf-8")).hexdigest(),
-            purpose=request.purpose,
-            mode=request.mode,
-            workload_id=workload_id,
-            **options,
-        )
+        record_request_refusal(stage_root, request, stage, reason, **options)
 
     def _refuse(
         self,
@@ -251,12 +229,39 @@ class IngestionController:
                 )
         if delay:
             self.sleep(delay)
+        robots_cache = {canonicalize_url(request.url): robots}
+
+        def check_destination(url: str) -> None:
+            canonical = canonicalize_url(url)
+            if canonical in robots_cache:
+                return
+            decision, stage, reason = destination_robots(
+                self.http_client, url, request.timeout_seconds
+            )
+            if stage:
+                self._record_refusal(
+                    stage_root,
+                    request,
+                    stage,
+                    reason,
+                    workload_id=workload_id,
+                    public_target=True,
+                    page_url=url,
+                    public_page=True,
+                )
+                raise HopRobotsRefusal(reason)
+            assert decision is not None
+            robots_cache[canonical] = decision
+
         try:
             target = self.http_client.fetch(
                 request.url,
                 timeout_seconds=request.timeout_seconds - delay,
                 max_bytes=MAX_RESPONSE_BYTES,
+                robot_check=check_destination,
             )
+        except HopRobotsRefusal:
+            raise
         except IngestionError as exc:
             self._refuse(
                 stage_root,
@@ -266,20 +271,7 @@ class IngestionController:
                 workload_id=workload_id,
                 public_target=True,
             )
-        robots, final_stage, final_reason = final_robots(
-            self.http_client, request.url, target.final_url, robots, request.timeout_seconds
-        )
-        if final_stage:
-            self._refuse(
-                stage_root,
-                request,
-                final_stage,
-                final_reason,
-                workload_id=workload_id,
-                public_target=True,
-                page_url=target.final_url,
-                public_page=True,
-            )
+        robots = robots_cache.get(canonicalize_url(target.final_url), robots)
         if not is_allowed_content_type(header_value(target.headers, "Content-Type")):
             self._refuse(
                 stage_root,

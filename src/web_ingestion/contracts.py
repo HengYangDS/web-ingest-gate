@@ -23,6 +23,10 @@ class AdapterError(RuntimeError):
     """An acquisition adapter returned an unsuccessful or malformed response."""
 
 
+class HopRobotsRefusal(IngestionError):
+    """A redirect destination was refused by its robots decision before the request."""
+
+
 def header_value(headers: Mapping[str, str], name: str) -> str | None:
     """Return the first response header value whose name matches case-insensitively."""
     wanted = name.lower()

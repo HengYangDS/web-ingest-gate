@@ -274,7 +274,7 @@ class _FakeHttpClient:
         self.calls.append(("tdm", url))
         return TdmSource(self.tdm_text, "d" * 64)
 
-    def fetch(self, url: str, *, timeout_seconds: float, max_bytes: int):
+    def fetch(self, url: str, *, timeout_seconds: float, max_bytes: int, robot_check=None):
         self.calls.append(("fetch", url))
         return self.response
 

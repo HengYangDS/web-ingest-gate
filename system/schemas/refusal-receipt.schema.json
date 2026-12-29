@@ -43,6 +43,8 @@
         "content_signal",
         "final_robots",
         "final_content_signal",
+        "hop_robots",
+        "hop_content_signal",
         "tdm",
         "transport",
         "content_type",

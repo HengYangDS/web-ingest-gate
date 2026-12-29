@@ -162,6 +162,24 @@ class SchemaContractTests(unittest.TestCase):
         for stage in ("content_signal", "page_content_signal"):
             self.assertEqual(validate_named({**base, "stage": stage}, "refusal-receipt"), [])
 
+    def test_refusal_schema_accepts_the_hop_robots_stages(self):
+        from web_ingestion.schema import validate_named
+
+        base = {
+            "refusal_id": "a" * 24,
+            "requested_url_sha256": "b" * 64,
+            "purpose": "test schema validation",
+            "mode": "static",
+            "reason": "robots_disallow",
+            "decided_at": "2026-12-29T00:00:00+00:00",
+            "policy_version": "c" * 64,
+            "issuer_key_id": "d" * 64,
+            "signature": "e" * 128,
+        }
+        stages = ("hop_robots", "hop_content_signal", "final_robots", "final_content_signal")
+        for stage in stages:
+            self.assertEqual(validate_named({**base, "stage": stage}, "refusal-receipt"), [])
+
     def test_stage_schema_rejects_unknown_top_level_fields(self):
         from web_ingestion.schema import validate_named
 
