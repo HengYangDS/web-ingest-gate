@@ -55,7 +55,7 @@ class IngestionController:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        self.http_client = http_client or SafeHttpClient()
+        self.http_client = http_client or SafeHttpClient(clock=clock)
         self.sleep = sleep
         self.clock = clock
         self.static_extractor = static_extractor

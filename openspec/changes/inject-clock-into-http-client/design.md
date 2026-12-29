@@ -20,10 +20,11 @@ budgets are divided; the Firecrawl adapter timeout; receipt or document changes.
 
 - `SafeHttpClient.__init__` gains `clock: Callable[[], float] = time.monotonic`; its `fetch`
   loop calls `self.clock()` instead of `time.monotonic()`.
-- `policy.destination_robots(client, url, timeout_seconds, *, clock: Callable[[], float] =
-time.monotonic)` uses the given clock for its start and remaining measurement. `preflight`'s
-  `check_destination` passes `clock=self.clock`, so the controller's clock drives both the
-  destination fetch budget and its measurement.
+- `policy.destination_robots` takes a keyword `clock: Callable[[], float] = time.monotonic`
+  for its start and remaining measurement. `preflight`'s `check_destination` passes
+  `clock=self.clock`, so the controller's clock drives both the destination fetch budget and its
+  measurement. A `SafeHttpClient` created by `IngestionController` when none is supplied receives
+  the controller's clock.
 - Tests construct `SafeHttpClient(..., clock=lambda: clock.now)` and keep the controller clock as
   before; `mock.patch.object(... "time", ...)` and the `_fake_time` helper are removed.
 

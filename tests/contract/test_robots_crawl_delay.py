@@ -64,7 +64,9 @@ class RobotsCrawlDelayTests(unittest.TestCase):
             events.append(("sleep", seconds))
 
         return IngestionController(
-            http_client=SafeHttpClient(resolver=PUBLIC_RESOLVER, transport=transport),
+            http_client=SafeHttpClient(
+                resolver=PUBLIC_RESOLVER, transport=transport, clock=lambda: 0.0
+            ),
             static_extractor=lambda _: "Useful fixture body with sufficient quality.",
             workloads=_workloads(),
             resolver=PUBLIC_RESOLVER,
