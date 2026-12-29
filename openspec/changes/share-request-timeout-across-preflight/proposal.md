@@ -20,8 +20,8 @@ past the request timeout. The crawl-delay change recorded this as a known limit.
   remaining budget.
 - `IngestionController` takes a keyword `clock: Callable[[], float] = time.monotonic` so tests
   measure the budget without real sleeping.
-- The controller calls `record_request_refusal` imported from `staging` directly and keeps a compact `_refuse`
-  (both changes keep `controller.py` within the 500-line ceiling).
+- The controller calls `record_request_refusal` imported from `staging` directly and keeps a
+  compact `_refuse` (both changes keep `controller.py` within the 500-line ceiling).
 - `docs/reference/contracts.md` and `CHANGELOG.md` state the single preflight deadline.
 
 Not changed: the page-level robots and TDM checks of browser or crawl pages after the adapter
