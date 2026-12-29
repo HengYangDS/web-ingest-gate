@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import ipaddress
+import math
 import posixpath
 import socket
 import time
@@ -235,18 +236,23 @@ def _robots_groups(robots_text: str) -> list[tuple[list[str], list[tuple[str, st
     return groups
 
 
-def parse_content_signals(robots_text: str, *, user_agent: str | None = None) -> dict[str, str]:
-    """Return the Content-Signal values of the group that applies to the gate's user agent."""
-    agent = (user_agent or ingestion_agent()).lower()
+def _selected_robots_groups(
+    robots_text: str, agent: str
+) -> list[tuple[list[str], list[tuple[str, str]]]]:
     groups = _robots_groups(robots_text)
     specific = [
         group
         for group in groups
         if any(name and name != "*" and name.lower() in agent for name in group[0])
     ]
-    selected = specific or [group for group in groups if any(name == "*" for name in group[0])]
+    return specific or [group for group in groups if any(name == "*" for name in group[0])]
+
+
+def parse_content_signals(robots_text: str, *, user_agent: str | None = None) -> dict[str, str]:
+    """Return the Content-Signal values of the group that applies to the gate's user agent."""
+    agent = (user_agent or ingestion_agent()).lower()
     signals: dict[str, str] = {}
-    for _agents, directives in selected:
+    for _agents, directives in _selected_robots_groups(robots_text, agent):
         for name, value in directives:
             if name != "content-signal":
                 continue
@@ -257,6 +263,23 @@ def parse_content_signals(robots_text: str, *, user_agent: str | None = None) ->
                 if separator and key in CONTENT_SIGNAL_NAMES and raw_value in CONTENT_SIGNAL_VALUES:
                     signals[key] = raw_value
     return signals
+
+
+def parse_crawl_delay(robots_text: str, *, user_agent: str | None = None) -> float | None:
+    """Return the Crawl-delay of the group that applies to the gate's user agent."""
+    agent = (user_agent or ingestion_agent()).lower()
+    delay: float | None = None
+    for _agents, directives in _selected_robots_groups(robots_text, agent):
+        for name, value in directives:
+            if name != "crawl-delay":
+                continue
+            try:
+                parsed = float(value)
+            except ValueError:
+                continue
+            if math.isfinite(parsed) and parsed >= 0:
+                delay = parsed
+    return delay
 
 
 def evaluate_robots(
@@ -270,7 +293,7 @@ def evaluate_robots(
     parser = urllib.robotparser.RobotFileParser()
     parser.parse(robots_text.splitlines())
     allowed = parser.can_fetch(agent, url)
-    delay = parser.crawl_delay(agent)
+    delay = parse_crawl_delay(robots_text, user_agent=agent)
     digest = source_digest or hashlib.sha256(robots_text.encode("utf-8")).hexdigest()
     signal_policy = declarations.content_signal()
     signal_name = signal_policy["signal"]
@@ -281,7 +304,7 @@ def evaluate_robots(
     return RobotsDecision(
         allowed,
         "robots_allowed" if allowed else "robots_disallow",
-        float(delay) if delay is not None else None,
+        delay,
         digest,
         signal_name,
         signal_value,

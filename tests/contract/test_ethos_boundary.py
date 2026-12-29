@@ -101,6 +101,7 @@ class EthosAdopterBoundaryTests(unittest.TestCase):
                 "ipaddress",
                 "json",
                 "logging",
+                "math",
                 "os",
                 "pathlib",
                 "posixpath",

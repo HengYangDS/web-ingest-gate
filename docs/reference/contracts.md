@@ -29,6 +29,9 @@ read and the crawl delay. A robots.txt
 response with a 4xx status is an unavailable file: the gate evaluates empty rules with the
 empty-file digest. A 5xx status is unreachable: the gate assumes complete disallow and refuses
 with reason `robots_unreachable:http_status:<code>`. The robots.txt read is bounded at 512 KiB.
+`Crawl-delay` is read from the robots.txt group that applies to the gate's user agent, specific
+groups before `*`, as whole or fractional decimal seconds (for example `0.5`); a malformed,
+negative or non-finite value is ignored.
 When `robots.respect_crawl_delay` is true and the robots decision for the requested URL reports a
 positive crawl delay, the gate waits that many seconds before the page request and gives the page
 fetch the remaining request timeout; a delay that leaves no room within the request timeout

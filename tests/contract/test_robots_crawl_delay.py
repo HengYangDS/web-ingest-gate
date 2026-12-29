@@ -255,6 +255,45 @@ class RobotsCrawlDelayTests(unittest.TestCase):
         sleeps = [event for event in events if event[0] == "sleep"]
         self.assertEqual(sleeps, [("sleep", 2.0), ("sleep", 2.0)])
 
+    def test_fractional_crawl_delay_waits_before_the_page_request(self):
+        from web_ingestion.policy import evaluate_robots
+
+        decision = evaluate_robots("User-agent: *\nCrawl-delay: 0.5\n", "https://example.com/")
+        self.assertEqual(decision.crawl_delay_seconds, 0.5)
+        events = []
+        with tempfile.TemporaryDirectory() as directory:
+            self._controller(_transport(0.5, events), events).ingest(
+                self._request(), stage_root=Path(directory)
+            )
+        self.assertIn(("sleep", 0.5), events)
+        self.assertEqual(events[-1], ("fetch", "https://example.com/", 29.5))
+
+    def test_parse_crawl_delay_accepts_whole_and_fractional_values(self):
+        from web_ingestion.policy import parse_crawl_delay
+
+        self.assertEqual(parse_crawl_delay("User-agent: *\nCrawl-delay: 0.5\n"), 0.5)
+        self.assertEqual(parse_crawl_delay("User-agent: *\nCrawl-delay: 2\n"), 2.0)
+
+    def test_parse_crawl_delay_ignores_invalid_values(self):
+        from web_ingestion.policy import parse_crawl_delay
+
+        for value in ("-1", "abc", "nan", "inf", "2.5.1", ""):
+            with self.subTest(value=value):
+                self.assertIsNone(parse_crawl_delay(f"User-agent: *\nCrawl-delay: {value}\n"))
+
+    def test_parse_crawl_delay_uses_the_specific_group_before_wildcard(self):
+        from web_ingestion.policy import parse_crawl_delay
+
+        text = "User-agent: *\nCrawl-delay: 9\n\nUser-agent: web-ingest\nCrawl-delay: 0.5\n"
+        self.assertEqual(parse_crawl_delay(text, user_agent="web-ingest"), 0.5)
+        self.assertEqual(parse_crawl_delay(text, user_agent="other"), 9.0)
+
+    def test_parse_crawl_delay_keeps_the_last_valid_value(self):
+        from web_ingestion.policy import parse_crawl_delay
+
+        text = "User-agent: *\nCrawl-delay: 3\nCrawl-delay: 0.25\nCrawl-delay: bad\n"
+        self.assertEqual(parse_crawl_delay(text), 0.25)
+
     def _clocked_controller(self, transport, clock, events):
         def sleep(seconds):
             events.append(("sleep", seconds))
