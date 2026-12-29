@@ -32,7 +32,12 @@ with reason `robots_unreachable:http_status:<code>`. The robots.txt read is boun
 When `robots.respect_crawl_delay` is true and the robots decision for the requested URL reports a
 positive crawl delay, the gate waits that many seconds before the page request and gives the page
 fetch the remaining request timeout; a delay that leaves no room within the request timeout
-refuses under `robots` with reason `crawl_delay_exceeds_timeout` before the TDM file fetch.
+refuses under `robots` with reason `crawl_delay_exceeds_timeout` before the TDM file fetch. The
+same rule applies to each redirect destination: after its robots and `Content-Signal` evaluation,
+the gate waits the destination's positive crawl delay within the remaining request timeout before
+the destination request; a delay that leaves no room refuses under `hop_robots` with reason
+`crawl_delay_exceeds_timeout` and the destination as `page_url`, before the destination request.
+A destination already evaluated in the same admission is not waited again.
 The gate reads
 `Content-Signal` (search, ai-input, ai-train; yes or no) from the robots.txt group that applies to
 its user agent, specific groups before `*`; `ingestion-policy.json` declares the signal it answers

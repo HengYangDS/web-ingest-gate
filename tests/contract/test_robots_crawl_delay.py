@@ -160,3 +160,97 @@ class RobotsCrawlDelayTests(unittest.TestCase):
         with mock.patch.object(declarations, "ingestion_policy", return_value={}):
             with self.assertRaises(DeclarationError):
                 declarations.respect_crawl_delay()
+
+    def _redirect_transport(self, redirect_delay=None, events=None):
+        def transport(url, *, timeout_seconds, max_bytes):
+            if events is not None:
+                events.append(("fetch", url, round(timeout_seconds, 1)))
+            if url.endswith("/robots.txt"):
+                body = b"User-agent: *\nDisallow:\n"
+                if redirect_delay is not None and "other.example" in url:
+                    body += f"Crawl-delay: {redirect_delay}\n".encode()
+                return RawHttpResponse(url, 200, {"content-type": "text/plain"}, body)
+            if url.endswith("/.well-known/tdmrep.json"):
+                return RawHttpResponse(url, 404, {}, b"")
+            if url == "https://example.com/":
+                return RawHttpResponse(url, 302, {"Location": "https://other.example/page"}, b"")
+            return RawHttpResponse(
+                url,
+                200,
+                {"content-type": "text/html"},
+                b"<html><body>Useful fixture body with sufficient quality.</body></html>",
+            )
+
+        return transport
+
+    def test_destination_crawl_delay_waits_before_the_destination_request(self):
+        events = []
+        with tempfile.TemporaryDirectory() as directory:
+            self._controller(self._redirect_transport(4, events), events).ingest(
+                self._request(), stage_root=Path(directory)
+            )
+        names = [(event[0], event[1]) for event in events]
+        self.assertIn(("sleep", 4.0), events)
+        robots_index = names.index(("fetch", "https://other.example/robots.txt"))
+        sleep_index = events.index(("sleep", 4.0))
+        page_index = names.index(("fetch", "https://other.example/page"))
+        self.assertLess(robots_index, sleep_index)
+        self.assertLess(sleep_index, page_index)
+        self.assertEqual(
+            [event for event in events if event[1] == "https://other.example/page"],
+            [("fetch", "https://other.example/page", 30.0)],
+        )
+
+    def test_destination_crawl_delay_without_room_refuses_before_the_request(self):
+        events = []
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(IngestionError, "crawl_delay_exceeds_timeout"):
+                self._controller(self._redirect_transport(60, events), events).ingest(
+                    self._request(), stage_root=root
+                )
+            refusals = self._refusals(root)
+        self.assertNotIn("sleep", [event[0] for event in events])
+        self.assertNotIn("https://other.example/page", [event[1] for event in events])
+        self.assertEqual(refusals[0]["stage"], "hop_robots")
+        self.assertEqual(refusals[0]["reason"], "crawl_delay_exceeds_timeout")
+        self.assertEqual(refusals[0]["page_url"], "https://other.example/page")
+
+    def test_false_declaration_skips_the_destination_wait(self):
+        from web_ingestion import declarations
+
+        events = []
+        with (
+            mock.patch.object(declarations, "respect_crawl_delay", return_value=False),
+            tempfile.TemporaryDirectory() as directory,
+        ):
+            self._controller(self._redirect_transport(4, events), events).ingest(
+                self._request(), stage_root=Path(directory)
+            )
+        self.assertNotIn("sleep", [event[0] for event in events])
+        self.assertIn("https://other.example/page", [event[1] for event in events])
+
+    def test_cached_destination_is_not_waited_again(self):
+        events = []
+
+        def transport(url, *, timeout_seconds, max_bytes):
+            events.append(("fetch", url, round(timeout_seconds, 1)))
+            if url.endswith("/robots.txt"):
+                return RawHttpResponse(
+                    url,
+                    200,
+                    {"content-type": "text/plain"},
+                    b"User-agent: *\nDisallow:\nCrawl-delay: 2\n",
+                )
+            if url.endswith("/.well-known/tdmrep.json"):
+                return RawHttpResponse(url, 404, {}, b"")
+            if url == "https://example.com/":
+                return RawHttpResponse(url, 302, {"Location": "https://example.com/loop"}, b"")
+            return RawHttpResponse(url, 302, {"Location": "https://example.com/"}, b"")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(IngestionError, "redirect_limit_exceeded"):
+                self._controller(transport, events).ingest(self._request(), stage_root=root)
+        sleeps = [event for event in events if event[0] == "sleep"]
+        self.assertEqual(sleeps, [("sleep", 2.0), ("sleep", 2.0)])

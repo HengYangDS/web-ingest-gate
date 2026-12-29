@@ -235,7 +235,9 @@ class IngestionController:
             canonical = canonicalize_url(url)
             if canonical in robots_cache:
                 return
-            decision, stage, reason = destination_robots(self.http_client, canonical, remaining)
+            decision, stage, reason, delay = destination_robots(
+                self.http_client, canonical, remaining
+            )
             if stage:
                 self._record_refusal(
                     stage_root,
@@ -249,6 +251,8 @@ class IngestionController:
                 )
                 raise HopRobotsRefusal(reason)
             assert decision is not None
+            if delay:
+                self.sleep(delay)
             robots_cache[canonical] = decision
 
         try:

@@ -302,21 +302,25 @@ def safe_reason(reason: str) -> str:
 
 def destination_robots(
     client, url: str, timeout_seconds: float
-) -> tuple[RobotsDecision | None, str, str]:
+) -> tuple[RobotsDecision | None, str, str, float]:
     """Evaluate robots for a redirect destination before its request.
 
-    Returns the decision, the refusal stage (empty when allowed) and the refusal reason.
+    Returns the decision, the refusal stage (empty when allowed), the refusal reason and the
+    allowed crawl delay within the remaining budget.
     """
     try:
         decision = client.fetch_robots(url, timeout_seconds=min(15.0, timeout_seconds))
     except IngestionError as exc:
-        return None, "hop_robots", str(exc)
+        return None, "hop_robots", str(exc), 0.0
     if not decision.allowed:
-        return decision, "hop_robots", decision.reason
+        return decision, "hop_robots", decision.reason, 0.0
     if not decision.content_signal_allowed:
         reason = f"content_signal_disallow:{decision.content_signal_name}"
-        return decision, "hop_content_signal", reason
-    return decision, "", ""
+        return decision, "hop_content_signal", reason, 0.0
+    delay, delay_reason = crawl_delay_allowed(decision, timeout_seconds)
+    if delay_reason:
+        return decision, "hop_robots", delay_reason, 0.0
+    return decision, "", "", delay
 
 
 def crawl_delay_allowed(robots: RobotsDecision, timeout_seconds: float) -> tuple[float, str]:
