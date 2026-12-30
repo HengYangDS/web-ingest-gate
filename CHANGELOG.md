@@ -247,6 +247,14 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
   GitLab pipelines run 3.14 alone, and `backports-zstd` leaves the lock because the 3.14 standard
   library supplies zstd. A consumer on 3.12 or 3.13 can no longer install wib.
 
+### Fixed
+
+- The robots.txt group for the gate is now chosen by an exact, case-insensitive match of a
+  `user-agent` value against the product token `WebIngestGate` before `/` in the declared user
+  agent, for allow/disallow, `Crawl-delay` and `Content-Signal`; a value that only contained
+  the token as a substring (for example `User-agent: web`) no longer overrides the `*` group,
+  and groups naming the token are combined.
+
 ## [0.1.0] - 2026-11-12
 
 ### Added

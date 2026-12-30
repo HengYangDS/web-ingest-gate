@@ -240,14 +240,28 @@ def _robots_groups(robots_text: str) -> list[tuple[list[str], list[tuple[str, st
 def _selected_robots_groups(
     robots_text: str, agent: str
 ) -> list[tuple[list[str], list[tuple[str, str]]]]:
+    """Return the groups whose user-agent token equals the gate's product token, or `*`."""
     product = agent.split("/", 1)[0].lower()
     groups = _robots_groups(robots_text)
     specific = [
         group
         for group in groups
-        if any(name and name != "*" and name.lower() in product for name in group[0])
+        if any(name and name != "*" and name.lower() == product for name in group[0])
     ]
     return specific or [group for group in groups if any(name == "*" for name in group[0])]
+
+
+def _robots_rule_text(
+    groups: list[tuple[list[str], list[tuple[str, str]]]], product: str
+) -> list[str]:
+    """Name every selected group for the product token so robotparser matches it exactly."""
+    lines: list[str] = []
+    for _agents, directives in groups:
+        lines.append(f"User-agent: {product}")
+        lines.extend(
+            f"{name}: {value}" for name, value in directives if name in ("allow", "disallow")
+        )
+    return lines
 
 
 def parse_content_signals(robots_text: str, *, user_agent: str | None = None) -> dict[str, str]:
@@ -292,9 +306,10 @@ def evaluate_robots(
     source_digest: str | None = None,
 ) -> RobotsDecision:
     agent = user_agent or ingestion_agent()
+    product = agent.split("/", 1)[0]
     parser = urllib.robotparser.RobotFileParser()
-    parser.parse(robots_text.splitlines())
-    allowed = parser.can_fetch(agent, url)
+    parser.parse(_robots_rule_text(_selected_robots_groups(robots_text, agent), product.lower()))
+    allowed = parser.can_fetch(product, url)
     delay = parse_crawl_delay(robots_text, user_agent=agent)
     digest = source_digest or hashlib.sha256(robots_text.encode("utf-8")).hexdigest()
     signal_policy = declarations.content_signal()
