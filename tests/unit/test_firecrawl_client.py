@@ -71,6 +71,7 @@ class _FirecrawlHandler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):  # noqa: N802 - stdlib handler contract
         self.fixture.requests.append((self.path, {}))
+        self.fixture.deletes.append(self.path)
         self._json(200, {"success": True})
 
 
@@ -84,6 +85,7 @@ class _FirecrawlServer(ThreadingHTTPServer):
     def __init__(self) -> None:
         super().__init__(("127.0.0.1", 0), _FirecrawlHandler)
         self.requests: list[tuple[str, dict]] = []
+        self.deletes: list[str] = []
         self.crawl_status = "completed"
 
     def handle_error(self, request, client_address):
@@ -143,8 +145,10 @@ class FirecrawlClientTests(unittest.TestCase):
         from web_ingestion.adapters.firecrawl import FirecrawlClient
 
         clock = SimpleNamespace(now=0.0)
+        sleeps = []
 
         def sleep(seconds):
+            sleeps.append(seconds)
             clock.now += seconds
 
         self.server.crawl_status = "scraping"
@@ -158,10 +162,9 @@ class FirecrawlClientTests(unittest.TestCase):
         # The client gave up without waiting for its last requests; let them finish first.
         self._close_server()
 
-        self.assertEqual(
-            [path for path, _ in self.server.requests][-1],
-            "/v1/crawl/crawl-1",
-        )
+        self.assertEqual(self.server.deletes, ["/v1/crawl/crawl-1"])
+        self.assertAlmostEqual(clock.now, 0.2)
+        self.assertGreaterEqual(len(sleeps), 10)
 
     def test_cancel_uses_the_crawl_identifier(self):
         from web_ingestion.adapters.firecrawl import FirecrawlClient

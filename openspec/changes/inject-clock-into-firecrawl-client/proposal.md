@@ -3,9 +3,8 @@
 ## Why
 
 `FirecrawlClient.crawl` reads `time.monotonic()` and sleeps with `time.sleep()` directly, so its
-timeout test waits on the real clock and the adapter still uses module time after the HTTP
-client and controller took injectable clocks. The clock-injection change recorded this as a
-known limit.
+timeout test waits on the real clock while the HTTP client and controller already take
+injectable clocks.
 
 ## What Changes
 

@@ -30,6 +30,8 @@ sleep=time.sleep)` stores `self.clock` and `self.sleep`; `crawl` replaces every
   `time` module no longer affects the adapter; no test or caller relies on that.
 - `scrape` still passes `self.timeout_seconds` directly to `urlopen`; only the crawl deadline
   and poll loop use the injected functions.
+- An injected `sleep` must advance the injected `clock`; a fixed clock with a non-advancing
+  sleep keeps the poll loop running until the server or a socket fails.
 
 ## Migration
 
