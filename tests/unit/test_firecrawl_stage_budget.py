@@ -41,10 +41,79 @@ class FirecrawlStageBudgetTests(unittest.TestCase):
             patch.object(runtime, "FirecrawlClient", Client),
             patch.object(runtime, "IngestionController", Controller),
         ):
-            outcome = runtime.stage_with_firecrawl(REQUEST, Path("stage"), admitted=admitted)
+            outcome = runtime.stage_with_firecrawl(
+                REQUEST, Path("stage"), admitted=admitted, clock=lambda: 100.0
+            )
         self.assertEqual(outcome, "outcome")
         self.assertEqual(seen["timeout"], 12.5)
         self.assertEqual(seen["admitted"], admitted)
+
+    def test_topology_startup_time_is_deducted_from_the_adapter_budget(self):
+        seen = {}
+        admitted = _admitted(12.5)
+        ticks = iter((100.0, 105.0))
+
+        class Client:
+            def __init__(self, endpoint, *, timeout_seconds):
+                seen["timeout"] = timeout_seconds
+
+        class Controller:
+            def __init__(self, **options):
+                pass
+
+            def ingest(self, request, *, stage_root, admitted):
+                return "outcome"
+
+        with (
+            patch.object(runtime, "firecrawl_runtime"),
+            patch.object(runtime, "FirecrawlClient", Client),
+            patch.object(runtime, "IngestionController", Controller),
+        ):
+            outcome = runtime.stage_with_firecrawl(
+                REQUEST, Path("stage"), admitted=admitted, clock=lambda: next(ticks)
+            )
+        self.assertEqual(outcome, "outcome")
+        self.assertEqual(seen["timeout"], 7.5)
+
+    def test_topology_startup_that_exhausts_the_budget_refuses_after_teardown(self):
+        events = []
+        ticks = iter((100.0, 113.0))
+
+        class Client:
+            def __init__(self, *args, **kwargs):
+                raise AssertionError("adapter constructed after budget exhausted")
+
+        class Topology:
+            def __enter__(self):
+                events.append("start")
+                return "http://127.0.0.1:13002"
+
+            def __exit__(self, *args):
+                events.append("teardown")
+                return False
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with (
+                patch.object(runtime, "firecrawl_runtime", return_value=Topology()),
+                patch.object(runtime, "FirecrawlClient", Client),
+                self.assertRaisesRegex(IngestionError, "request_timeout"),
+            ):
+                runtime.stage_with_firecrawl(
+                    REQUEST,
+                    root,
+                    admitted=_admitted(12.5),
+                    clock=lambda: next(ticks),
+                )
+            refusals = [
+                json.loads(path.read_text(encoding="utf-8"))
+                for path in sorted((root / "refusals").glob("*.json"))
+            ]
+        self.assertEqual(events, ["start", "teardown"])
+        self.assertEqual(refusals[0]["stage"], "handler")
+        self.assertEqual(refusals[0]["reason"], "request_timeout")
+        self.assertEqual(refusals[0]["workload_id"], "fixture-workload")
+        self.assertEqual(refusals[0]["requested_url"], "https://example.com/")
 
     def test_missing_admission_runs_preflight_before_the_topology_starts(self):
         events = []
@@ -79,7 +148,7 @@ class FirecrawlStageBudgetTests(unittest.TestCase):
             patch.object(runtime, "FirecrawlClient", Client),
             patch.object(runtime, "IngestionController", Controller),
         ):
-            outcome = runtime.stage_with_firecrawl(REQUEST, Path("stage"))
+            outcome = runtime.stage_with_firecrawl(REQUEST, Path("stage"), clock=lambda: 100.0)
         self.assertEqual(outcome, "outcome")
         self.assertEqual(events, ["preflight", "runtime", ("client", 9.0), ("ingest", admitted)])
 

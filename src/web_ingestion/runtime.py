@@ -9,7 +9,8 @@ import signal
 import socket
 import subprocess
 import threading
-from collections.abc import Generator
+import time
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -186,24 +187,37 @@ def firecrawl_runtime(*, startup_timeout_seconds: int = STARTUP_TIMEOUT_SECONDS)
                 raise RuntimeFailure(f"firecrawl_teardown_incomplete: {remaining}")
 
 
+def _timeout_refusal(
+    request: IngestionRequest, stage_root: Path, admitted: Admitted
+) -> IngestionError:
+    record_request_refusal(
+        stage_root,
+        request,
+        "handler",
+        "request_timeout",
+        workload_id=admitted[3],
+        public_target=True,
+    )
+    return IngestionError("request_timeout")
+
+
 def stage_with_firecrawl(
-    request: IngestionRequest, stage_root: Path, *, admitted: Admitted | None = None
+    request: IngestionRequest,
+    stage_root: Path,
+    *,
+    admitted: Admitted | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> IngestionOutcome:
     """Stage one admitted browser or crawl request through a disposable Firecrawl topology."""
     if admitted is None:
-        admitted = IngestionController().preflight(request, stage_root=stage_root)
-    remaining = admitted[4]
-    if remaining <= 0:
-        record_request_refusal(
-            stage_root,
-            request,
-            "handler",
-            "request_timeout",
-            workload_id=admitted[3],
-            public_target=True,
-        )
-        raise IngestionError("request_timeout")
+        admitted = IngestionController(clock=clock).preflight(request, stage_root=stage_root)
+    if admitted[4] <= 0:
+        raise _timeout_refusal(request, stage_root, admitted)
+    started = clock()
     with firecrawl_runtime() as endpoint:
+        remaining = admitted[4] - (clock() - started)
+        if remaining <= 0:
+            raise _timeout_refusal(request, stage_root, admitted)
         client = FirecrawlClient(endpoint, timeout_seconds=remaining)
 
         def browser_handler(admitted: IngestionRequest) -> list[ExtractedPage]:

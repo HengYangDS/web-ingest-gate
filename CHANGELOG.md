@@ -42,6 +42,10 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Changed
 
+- The Firecrawl topology startup time now counts against the request timeout budget: the adapter
+  call for a browser or crawl request receives the time left after the preflight fetch sequence
+  and the topology startup, and a topology whose startup uses the remaining budget is removed
+  and the request refuses under `handler` with reason `request_timeout`.
 - `--stage-root`, `--bridge-root` and `--evidence` must be absolute paths as the CLI reference
   declares; a relative path is now a usage error that exits with status 2 before the command
   runs.
