@@ -138,9 +138,10 @@ content signal, tdm, transport, content type, extraction, page budget, handler, 
 page robots, page content signal, page tdm, hop robots, hop content signal) writes a signed,
 body-redacted refusal receipt
 under `<stage-root>/refusals/` before the request is refused. A refusal receipt always carries the
-SHA-256 of the requested URL and of the page URL; it carries the URL itself only when that target
-passed public-target validation, so credentials and private targets never appear in it. Refusal
-receipts are never promoted.
+SHA-256 of the requested URL and, when the refusal names a page URL (a page-level or redirect-hop
+refusal), the SHA-256 of the page URL. It carries a URL itself only when that target passed
+public-target validation, so credentials and private targets never appear in it. Refusal receipts
+are never promoted.
 
 Tracked schemas under `system/schemas/` govern policy, authorized workloads, routing, staged
 receipt, promoted receipt, refusal receipt, bridge manifest and evidence. Stage and bridge writers

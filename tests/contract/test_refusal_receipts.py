@@ -230,6 +230,23 @@ class RefusalReceiptTests(unittest.TestCase):
         self.assertEqual(client.calls, [("robots", "https://example.com/")])
         self.assertEqual(refusals[0]["stage"], "robots")
         self.assertEqual(refusals[0]["reason"], "robots_disallow")
+        self.assertEqual(
+            set(refusals[0]),
+            {
+                "refusal_id",
+                "requested_url",
+                "requested_url_sha256",
+                "purpose",
+                "mode",
+                "stage",
+                "reason",
+                "decided_at",
+                "policy_version",
+                "workload_id",
+                "issuer_key_id",
+                "signature",
+            },
+        )
 
     def test_content_signal_no_is_decided_before_the_page_and_leaves_a_refusal(self):
         from web_ingestion import IngestionError
@@ -333,6 +350,8 @@ class RefusalReceiptTests(unittest.TestCase):
         self.assertEqual([refusal["stage"] for refusal in refusals].count("page"), 1)
 
     def test_a_page_refused_by_robots_leaves_a_page_refusal_receipt(self):
+        import hashlib
+
         from web_ingestion import ExtractedPage, IngestionError
         from web_ingestion.policy import RobotsDecision
 
@@ -363,6 +382,10 @@ class RefusalReceiptTests(unittest.TestCase):
         page_refusal = next(refusal for refusal in refusals if refusal["stage"] == "page_robots")
         self.assertEqual(page_refusal["reason"], "robots_disallow")
         self.assertEqual(page_refusal["page_url"], "https://example.com/blocked")
+        self.assertEqual(
+            page_refusal["page_url_sha256"],
+            hashlib.sha256(b"https://example.com/blocked").hexdigest(),
+        )
 
     def test_a_page_refused_by_content_signal_leaves_a_page_refusal_receipt(self):
         from web_ingestion import ExtractedPage, IngestionError
