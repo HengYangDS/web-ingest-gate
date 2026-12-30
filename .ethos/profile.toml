@@ -94,7 +94,17 @@ network_policy = "offline"
 [[proof.gates]]
 id = "web-ingest-gate-security"
 kind = "security"
-command = ["gitleaks", "git", "--no-banner", "--redact=100", "--exit-code", "1", "."]
+command = [
+  "gitleaks",
+  "git",
+  "--no-banner",
+  "--redact=100",
+  "--exit-code",
+  "1",
+  "--log-opts",
+  "--full-history --branches --tags",
+  ".",
+]
 dimensions = ["security", "secrets"]
 execution_mode = "subprocess"
 evidence_class = "contract"
