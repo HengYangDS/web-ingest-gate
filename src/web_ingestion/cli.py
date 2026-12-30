@@ -56,6 +56,13 @@ REFUSAL_ERRORS = (
 )
 
 
+def _absolute_path(value: str) -> Path:
+    path = Path(value)
+    if not path.is_absolute():
+        raise argparse.ArgumentTypeError("path must be absolute")
+    return path
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     output = argparse.ArgumentParser(add_help=False)
@@ -71,17 +78,17 @@ def build_parser() -> argparse.ArgumentParser:
     ingest.add_argument("--mode", required=True, choices=sorted(declarations.mode_routes()))
     ingest.add_argument("--max-pages", type=int, required=True)
     ingest.add_argument("--timeout-seconds", type=float, required=True)
-    ingest.add_argument("--stage-root", required=True, type=Path)
+    ingest.add_argument("--stage-root", required=True, type=_absolute_path)
     promote = subcommands.add_parser(
         "promote", parents=[output], help="explicitly promote one staging receipt"
     )
-    promote.add_argument("--stage-root", required=True, type=Path)
+    promote.add_argument("--stage-root", required=True, type=_absolute_path)
     promote.add_argument("--receipt", required=True, type=Path)
     promote.add_argument("--confirm", action="store_true")
     bridge = subcommands.add_parser(
         "prepare-rag", parents=[output], help="prepare a body-redacted bridge manifest only"
     )
-    bridge.add_argument("--bridge-root", required=True, type=Path)
+    bridge.add_argument("--bridge-root", required=True, type=_absolute_path)
     bridge.add_argument("--receipt", required=True, type=Path)
     bridge.add_argument("--public-key", required=True, type=Path)
     bridge.add_argument("--confirm", action="store_true")
@@ -90,7 +97,7 @@ def build_parser() -> argparse.ArgumentParser:
         parents=[output],
         help="run the reviewed workload set and write one body-redacted evidence record",
     )
-    validate.add_argument("--evidence", required=True, type=Path)
+    validate.add_argument("--evidence", required=True, type=_absolute_path)
     verify = subcommands.add_parser(
         "verify-receipt",
         parents=[output],
@@ -103,7 +110,7 @@ def build_parser() -> argparse.ArgumentParser:
         parents=[output],
         help="map one signed receipt to an in-toto Statement in a DSSE envelope",
     )
-    attest.add_argument("--stage-root", required=True, type=Path)
+    attest.add_argument("--stage-root", required=True, type=_absolute_path)
     attest.add_argument("--receipt", required=True, type=Path)
     attest.add_argument("--out", required=True, type=Path)
     verify_attestation = subcommands.add_parser(

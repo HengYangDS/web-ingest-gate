@@ -42,6 +42,9 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Changed
 
+- `--stage-root`, `--bridge-root` and `--evidence` must be absolute paths as the CLI reference
+  declares; a relative path is now a usage error that exits with status 2 before the command
+  runs.
 - The request timeout is one deadline for the preflight fetch sequence: the robots.txt and TDM
   file fetches, the crawl-delay checks and waits, the page fetch with its redirects and the
   final-origin TDM file fetch all use the time left in `timeout_seconds` from the start of the

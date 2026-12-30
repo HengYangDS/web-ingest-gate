@@ -20,6 +20,9 @@ web-ingest attest-receipt --stage-root ABSOLUTE_PATH --receipt RECEIPT --out ATT
 web-ingest verify-attestation --attestation ATTESTATION --public-key PUBLIC_KEY_PEM [--json]
 ```
 
+`--stage-root`, `--bridge-root` and `--evidence` must be absolute paths; a relative path is a
+usage error and the command exits with status 2 before running.
+
 Static mode uses the in-memory Trafilatura adapter. Browser and crawl modes preflight before any
 container starts, then run one disposable, loopback-only Firecrawl topology under native Compose
 and remove it after the request. `prepare-rag` verifies the promoted receipt against `--public-key` and writes a `sink: null`
