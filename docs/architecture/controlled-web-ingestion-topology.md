@@ -215,30 +215,23 @@ duplicate raw records.
 
 ## 6. Benchmark and Evidence Lanes
 
-`benchmark.py` becomes a tool-owned comparison runner. The benchmark workload
-and its candidate matrix remain useful, but they are evidence for route
-admission, not the runtime's source of truth.
+The framework comparison lane lives in `tools/benchmark/`. Its measurements and the candidate
+matrix are evidence for route admission, not the runtime's source of truth.
 
 The retained evidence classes are:
 
-1. `evidence/benchmarks/`: candidate comparisons, M1 runtime summaries and
-   authorized M2-M5 validation summaries;
-2. `evidence/verification/`: publication, local matrix, security and cleanup
-   receipts;
-3. generated local output: ignored and disposable, never promoted merely
-   because it exists.
+1. `evidence/benchmarks/`: candidate comparisons and dated benchmark summaries;
+2. `evidence/verification/`: publication, local matrix, security, runtime and cleanup receipts;
+3. `evidence/claims/`: digest-bound claims that name the docs or records they carry;
+4. generated local output: ignored and disposable, never promoted merely because it exists.
 
-## 7. ETHOS Adoption Decision
+## 7. ETHOS Adoption
 
-The repository **should become an ETHOS adopter** after the topology exists.
-It should use a Python base profile and the GitHub hosted projection, while
-retaining all domain policy, route, evidence, and adapter semantics as
-repository-owned truth.
-
-ETHOS owns only the governance loop:
+The repository is an ETHOS adopter (DR-0001): `.ethos/profile.toml` binds the profile and its
+domain proof gates, and ETHOS owns the delivery loop:
 
 ```text
-orient -> status -> plan -> prove -> land -> publish
+status -> plan -> prove -> land -> publish
 ```
 
 The repository owns its domain gates:
@@ -251,52 +244,20 @@ The repository owns its domain gates:
 - authorized runtime validation and teardown;
 - GitHub Actions hosted observations, distinct from local proof.
 
-Adoption must be fail-closed. The present `ethos adopt --dry-run` reports
-`adoption_conflict` paths, so no apply is permitted until a fresh dry-run against
-the reorganized repository produces only the reviewed ETHOS binding, governance,
-OpenSpec, and documentation kernel files. ETHOS source code is not vendored;
-the repository does not take a runtime dependency on ETHOS.
+ETHOS source code is not vendored; the repository does not take a runtime dependency on ETHOS.
 
-## 8. Migration Strategy
+## 8. Migration Record
 
-1. Establish package, system, tools, docs and evidence roots; move files without
-   changing policy behavior.
-2. Split existing root modules into the stated units, update imports, console
-   entry point and tests, then remove flat compatibility facades in the same
-   reviewed change because no external API has been promised.
-3. Encode the existing receipt and bridge contracts as schemas; make schema
-   checks part of local and hosted proof.
-4. Recast benchmark scripts as tools and preserve only curated body-redacted
-   evidence. Keep ignored runtime output outside tracked evidence.
-5. Install owner CI scripts and reduce `.github/workflows/verify.yml` to a
-   thin projection only.
-6. Write canonical documentation indexes, decisions and references; move dated
-   material to evidence or history according to its lifecycle state.
-7. Run ETHOS Python and GitHub projection dry-runs. Reconcile only expected
-   write-plan files; do not overwrite repository-owned contracts.
-8. Apply adoption only with explicit authorization, an exact HEAD, a reviewed
-   rollback list, and a green local proof. Hosted CI remains a separate claim.
+The migration that produced this topology is recorded in the implementation plan
+(`docs/plans/2026-07-14-controlled-web-ingestion-topology-implementation.md`) and the dated
+migration history (`docs/history/2026-07-15-topology-migration.md`).
 
 ## 9. Acceptance
 
-The reorganization is accepted only when all are true:
-
-1. No domain implementation module remains at repository root; imports begin
-   from `web_ingestion` and the console command is the only user entry point.
-2. All system declarations and receipt/bridge artifacts validate against tracked
-   schemas.
-3. Existing safety behavior is preserved: private targets, redirect pivots,
-   robots denial, bad MIME, duplicate promotion, result-target drift and page
-   budget overruns remain fail-closed.
-4. The locked Python matrix that the pipeline declares is green; shell, Gitleaks,
-   documentation and schema gates are green.
-5. The explicit Firecrawl runtime validation completes its authorized workload,
-   provenance, private-loopback recovery and zero-resource teardown checks.
-6. `ethos adopt` dry-runs cleanly and the adopted repository's `orient`,
-   `status`, `plan`, and `prove` produce repository-scoped evidence.
-7. `main` remains protected on the GitHub repository; local and GitHub Actions
-   evidence are reported separately; the hosted plane is not claimed green
-   before its eligible executor runs the reviewed head.
+The current acceptance for a change is the ETHOS proof at its exact head together with the
+hosted GitHub Actions result; the maintained invariants are in section 2 and in
+[Contracts](../reference/contracts.md). Dated local proof and runtime validation records are kept
+under `evidence/verification/`.
 
 ## 10. Non-Goals
 
