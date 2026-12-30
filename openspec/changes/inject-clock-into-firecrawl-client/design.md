@@ -18,8 +18,8 @@ Non-Goals: changing the adapter's real-clock behavior or timeout defaults; injec
 
 ## Decisions
 
-- `FirecrawlClient.__init__(endpoint, *, timeout_seconds=45.0, clock=time.monotonic,
-sleep=time.sleep)` stores `self.clock` and `self.sleep`; `crawl` replaces every
+- `FirecrawlClient.__init__` takes keyword `timeout_seconds=45.0`, `clock=time.monotonic`
+  and `sleep=time.sleep`, and stores `self.clock` and `self.sleep`; `crawl` replaces every
   `time.monotonic()` with `self.clock()` and the poll sleep with `self.sleep()`.
 - The timeout test passes a fake clock and a sleep that advances it by the requested seconds;
   the crawl loop reaches its deadline without wall-clock waiting.
