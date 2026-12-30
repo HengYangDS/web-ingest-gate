@@ -17,8 +17,8 @@ Goals: select robots.txt groups by an exact case-insensitive match of the gate's
 `Content-Signal`; merge all groups that match the token.
 
 Non-Goals: changing path-pattern matching (wildcards, `$` and longest match still come from
-`urllib.robotparser`), changing the declared user agent, matching a `user-agent` value that
-carries a `/` suffix, or changing redirect-hop and TDM behavior.
+`urllib.robotparser`), changing the declared user agent, or changing redirect-hop and TDM
+behavior.
 
 ## Decisions
 
@@ -38,9 +38,14 @@ carries a `/` suffix, or changing redirect-hop and TDM behavior.
 
 ## Risks / Trade-offs
 
-- A robots.txt that names a longer token containing the gate's token (for example
-  `WebIngestGateBot`) previously applied to the gate; it no longer does and the `*` group applies
-  instead. This follows RFC 9309 and the contract's product-token rule.
+- A `user-agent` value equal to the full declared user agent (`WebIngestGate/1.0`) decided
+  allow/disallow through robotparser's exact key lookup on the parent code, though `Crawl-delay`
+  and `Content-Signal` already ignored it; it now matches nothing and the `*` group applies.
+  RFC 9309's ABNF allows no `/` in a product token.
+- An empty `user-agent` value matched every agent through robotparser's substring rule on the
+  parent code and now matches none; RFC 9309's ABNF requires a token. Both flips can turn a
+  refusal into an admission on a site whose robots.txt uses the non-conforming values, and the
+  contracts reference names them.
 - The parser receives only the selected groups' `allow` and `disallow` lines; directives it
   ignores for path matching (`crawl-delay`, `sitemap`) are not passed, which does not change
   `can_fetch`.

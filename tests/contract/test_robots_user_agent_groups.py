@@ -64,6 +64,29 @@ class RobotsUserAgentGroupTests(unittest.TestCase):
         self.assertFalse(evaluate_robots(robots, "https://example.com/b/x").allowed)
         self.assertTrue(evaluate_robots(robots, "https://example.com/c").allowed)
 
+    def test_a_substring_group_before_the_token_group_does_not_decide(self):
+        from web_ingestion.policy import evaluate_robots
+
+        robots = "User-agent: web\nDisallow: /x\n\nUser-agent: WebIngestGate\nDisallow:\n"
+        self.assertTrue(evaluate_robots(robots, "https://example.com/x").allowed)
+
+    def test_the_full_user_agent_with_its_version_does_not_match(self):
+        from web_ingestion.policy import evaluate_robots
+
+        robots = "User-agent: WebIngestGate/1.0\nDisallow: /\n\nUser-agent: *\nDisallow:\n"
+        self.assertTrue(evaluate_robots(robots, "https://example.com/x").allowed)
+
+    def test_an_empty_user_agent_value_matches_no_group(self):
+        from web_ingestion.policy import evaluate_robots
+
+        robots = "User-agent:\nDisallow: /\n"
+        self.assertTrue(evaluate_robots(robots, "https://example.com/x").allowed)
+
+    def test_no_group_at_all_allows(self):
+        from web_ingestion.policy import evaluate_robots
+
+        self.assertTrue(evaluate_robots("", "https://example.com/x").allowed)
+
 
 if __name__ == "__main__":
     unittest.main()

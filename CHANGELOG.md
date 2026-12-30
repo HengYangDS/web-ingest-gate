@@ -251,9 +251,10 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 - The robots.txt group for the gate is now chosen by an exact, case-insensitive match of a
   `user-agent` value against the product token `WebIngestGate` before `/` in the declared user
-  agent, for allow/disallow, `Crawl-delay` and `Content-Signal`; a value that only contained
-  the token as a substring (for example `User-agent: web`) no longer overrides the `*` group,
-  and groups naming the token are combined.
+  agent, for allow/disallow, `Crawl-delay` and `Content-Signal`. A value that only contains the
+  token as a substring (for example `User-agent: web`) no longer applies, a group naming the full
+  user agent with its version (`User-agent: WebIngestGate/1.0`) no longer decides allow/disallow,
+  an empty `user-agent` value applies to none, and groups naming the token apply together.
 
 ## [0.1.0] - 2026-11-12
 
