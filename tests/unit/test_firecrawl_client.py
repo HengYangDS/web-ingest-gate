@@ -138,13 +138,23 @@ class FirecrawlClientTests(unittest.TestCase):
         )
 
     def test_crawl_timeout_cancels_the_remote_job(self):
+        from types import SimpleNamespace
+
         from web_ingestion.adapters.firecrawl import FirecrawlClient
+
+        clock = SimpleNamespace(now=0.0)
+
+        def sleep(seconds):
+            clock.now += seconds
 
         self.server.crawl_status = "scraping"
         with self.assertRaisesRegex(TimeoutError, "crawl-1"):
-            FirecrawlClient(self.endpoint, timeout_seconds=0.2).crawl(
-                "https://example.com/", max_pages=1, poll_interval_seconds=0.02
-            )
+            FirecrawlClient(
+                self.endpoint,
+                timeout_seconds=0.2,
+                clock=lambda: clock.now,
+                sleep=sleep,
+            ).crawl("https://example.com/", max_pages=1, poll_interval_seconds=0.02)
         # The client gave up without waiting for its last requests; let them finish first.
         self._close_server()
 

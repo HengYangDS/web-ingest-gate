@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
@@ -14,12 +15,21 @@ from ..contracts import AdapterError, ExtractedPage
 class FirecrawlClient:
     """Talk only to an explicitly supplied local Firecrawl API endpoint."""
 
-    def __init__(self, endpoint: str, *, timeout_seconds: float = 45.0) -> None:
+    def __init__(
+        self,
+        endpoint: str,
+        *,
+        timeout_seconds: float = 45.0,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
         parsed = urlsplit(endpoint)
         if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "::1", "localhost"}:
             raise ValueError("Firecrawl endpoint must be loopback HTTP")
         self.endpoint = endpoint.rstrip("/")
         self.timeout_seconds = timeout_seconds
+        self.clock = clock
+        self.sleep = sleep
 
     def _request(
         self,
@@ -64,7 +74,7 @@ class FirecrawlClient:
     def crawl(
         self, url: str, *, max_pages: int, poll_interval_seconds: float = 0.1
     ) -> list[ExtractedPage]:
-        deadline = time.monotonic() + self.timeout_seconds
+        deadline = self.clock() + self.timeout_seconds
         crawl_id: str | None = None
         try:
             created = self._request(
@@ -83,16 +93,16 @@ class FirecrawlClient:
                         "timeout": 10_000,
                     },
                 },
-                timeout_seconds=max(0.001, deadline - time.monotonic()),
+                timeout_seconds=max(0.001, deadline - self.clock()),
             )
             crawl_id = created.get("id")
             if not isinstance(crawl_id, str) or not crawl_id:
                 raise AdapterError("Firecrawl crawl response omitted job identifier")
-            while time.monotonic() < deadline:
+            while self.clock() < deadline:
                 status = self._request(
                     "GET",
                     f"/v1/crawl/{crawl_id}",
-                    timeout_seconds=max(0.001, deadline - time.monotonic()),
+                    timeout_seconds=max(0.001, deadline - self.clock()),
                 )
                 if status.get("status") == "completed":
                     data = status.get("data")
@@ -106,7 +116,7 @@ class FirecrawlClient:
                     return [self._page_from_result(page) for page in pages]
                 if status.get("status") in {"failed", "cancelled"}:
                     raise AdapterError(f"Firecrawl crawl ended with status {status.get('status')}")
-                time.sleep(min(poll_interval_seconds, max(0.0, deadline - time.monotonic())))
+                self.sleep(min(poll_interval_seconds, max(0.0, deadline - self.clock())))
         except (TimeoutError, OSError) as error:
             if crawl_id:
                 self._best_effort_cancel(crawl_id)
