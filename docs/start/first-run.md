@@ -25,10 +25,10 @@ uv run --locked --group benchmark python tools/ci/run_tests.py
 uv run --locked python tools/ci/validate_schemas.py
 ```
 
-The only interactive data-plane command is `web-ingest`; it has `ingest`, `promote`, `prepare-rag`
-and `validate-workloads` subcommands. Browser and crawl modes run one disposable, loopback-only
-Firecrawl topology under native Compose. They require explicit local runtime authorization and are
-not ordinary CI work.
+The only interactive data-plane command is `web-ingest`; the
+[CLI reference](../reference/cli.md) lists its subcommands. Browser and crawl modes run one
+disposable, loopback-only Firecrawl topology under native Compose. They require explicit local
+runtime authorization and are not ordinary CI work.
 
 ## Read in this order
 
