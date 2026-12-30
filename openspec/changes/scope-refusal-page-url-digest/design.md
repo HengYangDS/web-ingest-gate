@@ -23,9 +23,9 @@ changing any refusal reason.
   `requested_url_sha256` and `requested_url` only when the requested target passed
   public-target validation; a page-level or redirect-hop refusal also carries
   `page_url_sha256` and `page_url` only when that page target passed the same validation.
-- The new test asserts the exact key set of a robots preflight refusal receipt, so a field added
-  or removed there fails the closed set; the existing page refusal tests already assert
-  `page_url_sha256` and `page_url`.
+- The `robots` preflight refusal test in `tests/contract/test_refusal_receipts.py` now asserts
+  the exact key set of its receipt, so a field added or removed there fails the closed set, and
+  the page-level `page_robots` refusal test now asserts `page_url_sha256` beside `page_url`.
 
 ## Risks / Trade-offs
 
