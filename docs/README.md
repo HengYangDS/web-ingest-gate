@@ -7,7 +7,7 @@ relations: {}
 
 # Documentation
 
-- [Start](start/README.md)
+- [Guides](guides/README.md)
 - [Architecture](architecture/controlled-web-ingestion-topology.md)
 - [Decisions](decisions/README.md)
 - [Reference](reference/README.md)

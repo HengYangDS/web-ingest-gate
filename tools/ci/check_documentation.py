@@ -20,7 +20,7 @@ configure_logging = _presentation.configure_logging
 emit = _presentation.emit
 logger = _presentation.logger
 
-CANONICAL = ("architecture", "decisions", "evidence", "reference", "start", "plans")
+CANONICAL = ("architecture", "decisions", "evidence", "guides", "reference", "plans")
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)]+)\)")
 TEXT_SUFFIXES = frozenset({".json", ".jsonl", ".md", ".py", ".sh", ".toml", ".yaml", ".yml"})
 TEXT_FILENAMES = frozenset(

@@ -1,6 +1,6 @@
 ---
 subject: web-ingest-gate:topology
-role: reference
+role: explanation
 state: canonical
 relations:
   supersedes: flat benchmark-root organization
@@ -56,72 +56,111 @@ are candidate adapters or measured baselines, not repository owners.
 
 ```text
 .
+├── AGENTS.md
+├── CHANGELOG.md
+├── CONTRIBUTING.md
+├── LICENSE
+├── README.md
+├── VERSION
+├── pyproject.toml
+├── uv.lock
+├── .config/
+│   ├── checks/
+│   ├── ci/
+│   └── mise/
+├── .ethos/
+│   ├── profile.toml
+│   └── release.toml
+├── .github/workflows/
+├── docs/
+│   ├── README.md
+│   ├── architecture/
+│   ├── decisions/
+│   ├── evidence/          captured chronicle records
+│   ├── guides/
+│   ├── history/           captured migration history
+│   ├── plans/
+│   └── reference/
+├── evidence/
+│   ├── benchmarks/
+│   ├── claims/
+│   └── verification/
+├── openspec/
+│   ├── README.md
+│   ├── config.yaml
+│   ├── changes/
+│   └── specs/
 ├── src/web_ingestion/
 │   ├── __init__.py
+│   ├── attestation.py
+│   ├── bridge.py
 │   ├── cli.py
 │   ├── contracts.py
 │   ├── controller.py
+│   ├── declarations.py
+│   ├── integrity.py
 │   ├── policy.py
-│   ├── transport.py
-│   ├── staging.py
-│   ├── bridge.py
-│   ├── adapters/
-│   │   ├── static.py
-│   │   └── firecrawl.py
+│   ├── presentation.py
 │   ├── runtime.py
+│   ├── schema.py
+│   ├── staging.py
+│   ├── tdm.py
+│   ├── transport.py
 │   ├── validation.py
+│   ├── adapters/
+│   │   ├── __init__.py
+│   │   ├── firecrawl.py
+│   │   └── static.py
 │   └── supply_chain/
+│       ├── __init__.py
 │       └── provenance.py
 ├── system/
 │   ├── policies/
 │   ├── projections/
+│   ├── schemas/
 │   ├── supply-chain/
-│   └── schemas/
+│   └── surfaces.toml
+├── tests/
+│   ├── contract/
+│   ├── integration/
+│   └── unit/
 ├── tools/
+│   ├── __init__.py
 │   ├── benchmark/
 │   └── ci/
-├── tests/
-│   ├── unit/
-│   ├── contract/
-│   └── integration/
-├── docs/
-│   ├── start/
-│   ├── architecture/
-│   ├── decisions/
-│   ├── evidence/
-│   ├── reference/
-│   ├── plans/
-│   └── history/
-├── evidence/
-│   ├── benchmarks/
-│   └── verification/
-├── openspec/
-└── .ethos/
+├── .editorconfig
+├── .gitattributes
+└── .gitignore
 ```
 
-The topology adopts ETHOS's semantic discipline, not its product size. This is
-a single Python package and one controlled CLI; it does not require an ETHOS
-monorepo, product packages, a separate runtime database, or a copy of ETHOS
-internals.
+The topology adopts ETHOS's semantic discipline, not its product size. This is a single Python
+package and one controlled CLI; it does not require an ETHOS monorepo, product packages, a
+separate runtime database, or a copy of ETHOS internals.
 
 ## 4. Code Contracts
 
 ### 4.1 `src/web_ingestion/`
 
-| Unit                         | Owns                                                          | Does not own                              |
-| ---------------------------- | ------------------------------------------------------------- | ----------------------------------------- |
-| `contracts.py`               | request, receipt, outcome, error types                        | transport, policy side effects            |
-| `policy.py`                  | target, redirect, robots, MIME and budget decisions           | HTTP connection or persistence            |
-| `transport.py`               | bounded public HTTP fetches and their TLS trust               | extraction, promotion or routing          |
-| `controller.py`              | request lifecycle and route selection                         | adapter-specific protocol details         |
-| `staging.py`                 | receipt validation, digest dedupe, explicit promotion         | content extraction                        |
-| `bridge.py`                  | promoted-receipt validation and sinkless manifest             | default delivery sink                     |
-| `adapters/static.py`         | in-memory static extraction                                   | persistent service lifecycle              |
-| `adapters/firecrawl.py`      | loopback Firecrawl request protocol                           | host policy admission or daemon lifecycle |
-| `runtime.py`                 | disposable Compose topology lifecycle and zero-resource check | request policy or a standing service      |
-| `validation.py`              | reviewed workload validation and its redacted evidence        | new targets or admission                  |
-| `supply_chain/provenance.py` | reviewed digest, platform and local image identity            | image acquisition or adapter routing      |
-| `cli.py`                     | explicit user commands and argument contract                  | raw Firecrawl public API exposure         |
+| Unit                         | Owns                                                            | Does not own                              |
+| ---------------------------- | --------------------------------------------------------------- | ----------------------------------------- |
+| `contracts.py`               | request, receipt, outcome, error types                          | transport, policy side effects            |
+| `declarations.py`            | reviewed policy, routing and workload declarations              | HTTP or admission decisions               |
+| `policy.py`                  | target, redirect, robots, MIME and budget decisions             | HTTP connection or persistence            |
+| `tdm.py`                     | TDM Reservation Protocol file and response evaluation           | fetching or admission decisions           |
+| `transport.py`               | bounded public HTTP fetches and their TLS trust                 | extraction, promotion or routing          |
+| `controller.py`              | request lifecycle and route selection                           | adapter-specific protocol details         |
+| `staging.py`                 | receipt validation, digest dedupe, explicit promotion           | content extraction                        |
+| `bridge.py`                  | promoted-receipt validation and sinkless manifest               | default delivery sink                     |
+| `integrity.py`               | per-stage-root issuer keys, signatures and offline verification | receipt storage or publication            |
+| `attestation.py`             | in-toto Statement v1 and DSSE envelope mapping                  | receipt storage or delivery               |
+| `schema.py`                  | tracked JSON schema validation for records                      | domain admission decisions                |
+| `presentation.py`            | one result frame and structured diagnostics                     | command semantics                         |
+| `adapters/static.py`         | in-memory static extraction                                     | persistent service lifecycle              |
+| `adapters/firecrawl.py`      | loopback Firecrawl request protocol                             | host policy admission or daemon lifecycle |
+| `runtime.py`                 | disposable Compose topology lifecycle and zero-resource check   | request policy or a standing service      |
+| `validation.py`              | reviewed workload validation and its redacted evidence          | new targets or admission                  |
+| `supply_chain/provenance.py` | reviewed digest, platform and local image identity              | image acquisition or adapter routing      |
+| `cli.py`                     | explicit user commands and argument contract                    | raw Firecrawl public API exposure         |
 
 The stable executable is a `web-ingest` console command defined in
 `pyproject.toml`. No root-level implementation module remains after migration.
@@ -136,6 +175,7 @@ The stable executable is a `web-ingest` console command defined in
 | `system/projections/`  | route map and disposable Compose projection                             |
 | `system/supply-chain/` | reviewed images and Firecrawl provenance records                        |
 | `system/schemas/`      | stage receipt, promotion receipt, bridge manifest, and evidence schemas |
+| `system/surfaces.toml` | native runtime surface inputs the product reads                         |
 
 No secrets, runtime state, bodies, or generated result files belong here.
 
@@ -153,21 +193,25 @@ of the reviewed digests.
 
 ## 5. Documentation and Evidence Kernel
 
-The documentation root follows the ETHOS common kernel:
+The documentation root follows the ETHOS role homes declared in the installed paradigm
+(`[documents] role_homes` and `role_home`):
 
-| Root                 | Role                                                            |
-| -------------------- | --------------------------------------------------------------- |
-| `docs/decisions/`    | durable rulings, scope, and revisit triggers                    |
-| `docs/evidence/`     | indexes for dated proof and closeout records                    |
-| `docs/reference/`    | stable contracts, route semantics, CLI and operations reference |
-| `docs/history/`      | superseded benchmark reports and migration history              |
-| `docs/architecture/` | topology, data-flow and adapter boundaries                      |
-| `docs/start/`        | first-run and contribution path                                 |
-| `docs/plans/`        | approved implementation plans only                              |
+| Role home       | Contents                                                       |
+| --------------- | -------------------------------------------------------------- |
+| `governance/`   | policy pages; none yet in this repository                      |
+| `architecture/` | topology explanation and the migration history that records it |
+| `reference/`    | stable contracts, CLI, runtime validation and repository rules |
+| `guides/`       | first-run and ETHOS adopter guidance                           |
+| `decisions/`    | decision records                                               |
+| `research/`     | dated evidence and closeout records                            |
+| `plans/`        | approved implementation plans only                             |
 
-Each canonical document has front matter naming its subject, role, state, and
-relations. Dated evidence remains under `evidence/`; documents interpret it but
-do not duplicate raw records.
+Attached roles have no home: an index lives with the pages it indexes, and a history page lives
+with the pages it records. The captured `docs/evidence/chronicle/` and `docs/history/` records
+keep their paths because `evidence/claims/` and `.gitattributes` name them by path, so they are
+not current role homes. Each canonical document has front matter naming its subject, role, state
+and relations. Dated evidence remains under `evidence/`; documents interpret it but do not
+duplicate raw records.
 
 ## 6. Benchmark and Evidence Lanes
 
