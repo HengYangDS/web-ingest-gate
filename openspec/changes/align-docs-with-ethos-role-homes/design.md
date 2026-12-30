@@ -5,7 +5,8 @@
 The installed ETHOS paradigm declares `role_homes = ["governance", "architecture", "reference",
 "guides", "decisions", "research", "plans"]` and a `role_home` table: `how-to` and `tutorial` to
 `guides`, `explanation` to `architecture`, `reference` to `reference`, `evidence` to `research`,
-`decision` to `decisions`, `plan` and `progress` to `plans`, `policy` to `governance`. Attached
+`research` and `findings` to `research`, `decision` to `decisions`, `plan` and `progress` to
+`plans`, `policy` to `governance`. Attached
 roles (`index`, `template`, `history`) have no home and live with the pages they index, shape or
 record. The same contract says no gate reads the role homes yet and admits a machine-read file
 that a tool or a requirement names by path.

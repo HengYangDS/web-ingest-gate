@@ -196,14 +196,14 @@ of the reviewed digests.
 The documentation root follows the ETHOS role homes declared in the installed paradigm
 (`[documents] role_homes` and `role_home`):
 
-| Role home       | Contents                                                       |
+| Role home       | Contents in this repository                                    |
 | --------------- | -------------------------------------------------------------- |
-| `governance/`   | policy pages; none yet in this repository                      |
-| `architecture/` | topology explanation and the migration history that records it |
+| `governance/`   | none yet                                                       |
+| `architecture/` | topology and data-flow explanation                             |
 | `reference/`    | stable contracts, CLI, runtime validation and repository rules |
 | `guides/`       | first-run and ETHOS adopter guidance                           |
 | `decisions/`    | decision records                                               |
-| `research/`     | dated evidence and closeout records                            |
+| `research/`     | none yet; dated evidence and closeouts are captured records    |
 | `plans/`        | approved implementation plans only                             |
 
 Attached roles have no home: an index lives with the pages it indexes, and a history page lives
