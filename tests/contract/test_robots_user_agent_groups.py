@@ -82,6 +82,15 @@ class RobotsUserAgentGroupTests(unittest.TestCase):
         robots = "User-agent:\nDisallow: /\n"
         self.assertTrue(evaluate_robots(robots, "https://example.com/x").allowed)
 
+    def test_the_last_valid_crawl_delay_across_token_groups_wins(self):
+        from web_ingestion.policy import parse_crawl_delay
+
+        robots = (
+            "User-agent: WebIngestGate\nCrawl-delay: 5\n\n"
+            "User-agent: webingestgate\nCrawl-delay: 1\n"
+        )
+        self.assertEqual(parse_crawl_delay(robots), 1.0)
+
     def test_no_group_at_all_allows(self):
         from web_ingestion.policy import evaluate_robots
 
