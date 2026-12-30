@@ -102,7 +102,7 @@ command = [
   "--exit-code",
   "1",
   "--log-opts",
-  "--full-history --branches --tags",
+  "--full-history --exclude=refs/ethos/attestations-set --all",
   ".",
 ]
 dimensions = ["security", "secrets"]

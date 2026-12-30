@@ -25,7 +25,7 @@ run = [
   "uv run --locked python tools/ci/check_source_topology.py",
   'ethos lane project --check --root "{{config_root}}"',
   'ethos lane format --check --root "{{config_root}}"',
-  'gitleaks git --no-banner --redact=100 --exit-code 1 --log-opts "--full-history --branches --tags" .',
+  'gitleaks git --no-banner --redact=100 --exit-code 1 --log-opts "--full-history --exclude=refs/ethos/attestations-set --all" .',
 ]
 [tasks.fix]
 description = "Apply ETHOS's format ownership"

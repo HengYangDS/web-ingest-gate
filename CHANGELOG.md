@@ -42,11 +42,12 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Changed
 
-- The secret scan covers every commit reachable from a branch or tag: `gitleaks` receives
-  `--log-opts "--full-history --branches --tags"` in the proof gate and in `mise run check`, so
-  ETHOS's tool-state ref `refs/ethos/attestations-set` is no longer scanned and a ref name paired
-  with its commit id no longer trips the `generic-api-key` rule. The rules, redaction and exit
-  code are unchanged.
+- The secret scan covers every commit reachable from any ref except ETHOS's tool-state ref:
+  `gitleaks` receives `--log-opts "--full-history --exclude=refs/ethos/attestations-set --all"`
+  in the proof gate and in `mise run check`. Branches, tags and remote-tracking refs are scanned
+  as before;
+  `refs/ethos/attestations-set` is not, so a ref name paired with its commit id there no longer
+  trips the `generic-api-key` rule. The rules, redaction and exit code are unchanged.
 - The Firecrawl crawl job for a crawl request now receives the admitted robots decision's
   positive crawl delay as the top-level `delay` in seconds between scrapes when
   `robots.respect_crawl_delay` is true; a browser request and a declaration that does not

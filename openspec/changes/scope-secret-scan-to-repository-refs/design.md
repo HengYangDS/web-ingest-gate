@@ -3,26 +3,33 @@
 ## Context
 
 `gitleaks git` defaults to `--full-history --all`: it scans the history of every ref. The
-repository's only non-branch refs are ETHOS's `refs/ethos/attestations-set`, a synthetic commit
-(`ETHOS Attestation Set`, epoch date) whose tree holds one JSON file per effect under
-`evidence/attestations/`. That path exists in no branch. A payload records
-`{"refs/heads/work/20261230-match-robots-product-token": "<commit id>"}`; the keyword the rule
-keys on is the change name's word `token`, and the value is a 40-character hexadecimal commit id,
-which the rule's entropy check accepts as a secret.
+repository's refs include branches, tags, remote-tracking refs, a repair ref
+(`refs/keep/history-repair/20261014-repair-original`) and ETHOS's
+`refs/ethos/attestations-set`, a synthetic commit (`ETHOS Attestation Set`, epoch date) whose
+tree holds one JSON file per effect under `evidence/attestations/`. That path exists in no
+branch. A payload records `{"refs/heads/work/20261230-match-robots-product-token": "<commit id>"}`;
+the keyword the rule keys on is the change name's word `token`, and the value is a 40-character
+hexadecimal commit id, which the rule's entropy check accepts as a secret.
 
 ## Goals / Non-Goals
 
-Goals: scan the history a person can author or release, every branch and tag, and stop
-scanning ETHOS's tool-state refs, without weakening any rule.
+Goals: scan the history a person can author or release, on a developer checkout and in the
+hosted CI checkout alike, and stop scanning ETHOS's tool-state ref, without weakening any rule.
 
 Non-Goals: changing gitleaks' rules or version, exempting any path from the rules, changing the
 other gates, or changing ETHOS's attestation format.
 
 ## Decisions
 
-- Pass `--log-opts "--full-history --branches --tags"` in both the proof gate
-  (`.ethos/profile.toml`) and the `mise run check` task (`.config/mise/config.toml`), so the two
-  places run the same scan.
+- Pass `--log-opts "--full-history --exclude=refs/ethos/attestations-set --all"` in both the
+  proof gate (`.ethos/profile.toml`) and the `mise run check` task
+  (`.config/mise/config.toml`), so the two places run the same scan.
+- Exclude by ref rather than scope to `--branches --tags`: `--branches` matches `refs/heads/*`
+  only, and the hosted verification checks out a detached commit with every branch fetched under
+  `refs/remotes/origin/*`, so that scope would scan only tag history there. `--all` keeps the
+  default revision set, and `--exclude` before `--all` drops only the attestation ref.
+- Passing `--log-opts` also drops gitleaks' default `--diff-filter=tuxdb`, so the scan sees
+  deletions and type changes too; that widens the scanned set and hides nothing.
 - Reject the alternative of a path allowlist for `evidence/attestations/`: a path allowlist would
   also exempt real content committed under that path in a branch, and the file is one line, so a
   line-targeted allowlist would exempt the whole record.
