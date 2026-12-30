@@ -91,6 +91,15 @@ class RobotsUserAgentGroupTests(unittest.TestCase):
         )
         self.assertEqual(parse_crawl_delay(robots), 1.0)
 
+    def test_content_signal_merges_per_signal_across_token_groups(self):
+        from web_ingestion.policy import parse_content_signals
+
+        robots = (
+            "User-agent: WebIngestGate\nContent-Signal: ai-input=no, ai-train=no\n\n"
+            "User-agent: webingestgate\nContent-Signal: ai-input=yes\n"
+        )
+        self.assertEqual(parse_content_signals(robots), {"ai-input": "yes", "ai-train": "no"})
+
     def test_no_group_at_all_allows(self):
         from web_ingestion.policy import evaluate_robots
 

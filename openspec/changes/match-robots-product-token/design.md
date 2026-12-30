@@ -39,9 +39,9 @@ behavior.
 ## Risks / Trade-offs
 
 - A group whose `user-agent` value is only a substring of the token (for example
-  `User-agent: web`) no longer applies; when it disallowed, it refused URLs on the parent code and
-  the `*` group decides now. This is the intended effect of the contract's exact match and the
-  changelog names it.
+  `User-agent: web`) no longer applies; when it disallowed, it refused URLs on the parent code,
+  and now the group naming the token decides or no rules apply when none does. This is the
+  intended effect of the contract's exact match and the changelog names it.
 - A `user-agent` value equal to the full declared user agent (`WebIngestGate/1.0`) decided
   allow/disallow through robotparser's exact key lookup on the parent code, though `Crawl-delay`
   and `Content-Signal` already ignored it; it now matches nothing and the `*` group applies.
