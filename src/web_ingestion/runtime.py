@@ -18,6 +18,7 @@ from typing import Any
 from .adapters.firecrawl import FirecrawlClient
 from .contracts import ExtractedPage, IngestionError, IngestionOutcome, IngestionRequest
 from .controller import Admitted, IngestionController
+from .policy import crawl_delay_allowed
 from .staging import record_request_refusal
 from .supply_chain.provenance import pinned_reference, verify_image_records
 
@@ -219,10 +220,14 @@ def stage_with_firecrawl(
         if remaining <= 0:
             raise _timeout_refusal(request, stage_root, admitted)
         client = FirecrawlClient(endpoint, timeout_seconds=remaining)
+        crawl_delay: float | None = None
+        if request.mode == "crawl":
+            delay, _reason = crawl_delay_allowed(admitted[1], remaining)
+            crawl_delay = delay or None
 
         def browser_handler(admitted: IngestionRequest) -> list[ExtractedPage]:
             if admitted.mode == "crawl":
-                return client.crawl(admitted.url, max_pages=admitted.max_pages)
+                return client.crawl(admitted.url, max_pages=admitted.max_pages, delay=crawl_delay)
             return client.scrape(admitted.url)
 
         return IngestionController(browser_handler=browser_handler).ingest(

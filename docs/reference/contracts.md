@@ -50,7 +50,11 @@ positive crawl delay, the gate waits that many seconds before the page request a
 fetch the remaining request timeout; a delay that leaves no room within the request timeout
 refuses under `robots` with reason `crawl_delay_exceeds_timeout` before the TDM file fetch, and a
 delay that no longer fits the budget left after the TDM file fetch refuses with the same stage
-and reason before sleeping. The
+and reason before sleeping. For a crawl request the Firecrawl crawl job also receives the
+admitted robots decision's positive crawl delay, through the same declaration check, as the
+top-level `delay` in seconds between scrapes; when the declaration does not respect crawl delay
+or the delay is not positive, the crawl payload omits `delay`. A browser request sends no crawl
+delay because the adapter fetches one page. The
 same rule applies to each redirect destination: after its robots and `Content-Signal` evaluation,
 the gate waits the destination's positive crawl delay within the remaining request timeout after
 the destination's robots fetch, before the destination request; a delay that leaves no room in

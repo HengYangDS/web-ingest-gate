@@ -135,9 +135,17 @@ class FirecrawlClientTests(unittest.TestCase):
         self.assertFalse(self.server.requests[0][1]["allowBackwardLinks"])
         self.assertTrue(self.server.requests[0][1]["ignoreSitemap"])
         self.assertEqual(self.server.requests[0][1]["scrapeOptions"]["timeout"], 10_000)
+        self.assertNotIn("delay", self.server.requests[0][1])
         self.assertEqual(
             [path for path, _ in self.server.requests], ["/v1/crawl", "/v1/crawl/crawl-1"]
         )
+
+    def test_crawl_sends_the_requested_delay(self):
+        from web_ingestion.adapters.firecrawl import FirecrawlClient
+
+        FirecrawlClient(self.endpoint).crawl("https://example.com/", max_pages=1, delay=2.5)
+
+        self.assertEqual(self.server.requests[0][1]["delay"], 2.5)
 
     def test_crawl_timeout_cancels_the_remote_job(self):
         from types import SimpleNamespace

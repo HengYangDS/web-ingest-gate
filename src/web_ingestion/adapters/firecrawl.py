@@ -72,27 +72,35 @@ class FirecrawlClient:
         return [self._page_from_result(page)]
 
     def crawl(
-        self, url: str, *, max_pages: int, poll_interval_seconds: float = 0.1
+        self,
+        url: str,
+        *,
+        max_pages: int,
+        delay: float | None = None,
+        poll_interval_seconds: float = 0.1,
     ) -> list[ExtractedPage]:
+        payload: dict[str, Any] = {
+            "url": url,
+            "limit": max_pages,
+            "maxConcurrency": 1,
+            "maxDiscoveryDepth": 1,
+            "allowBackwardLinks": False,
+            "ignoreSitemap": True,
+            "scrapeOptions": {
+                "formats": ["markdown"],
+                "onlyMainContent": True,
+                "timeout": 10_000,
+            },
+        }
+        if delay is not None:
+            payload["delay"] = delay
         deadline = self.clock() + self.timeout_seconds
         crawl_id: str | None = None
         try:
             created = self._request(
                 "POST",
                 "/v1/crawl",
-                {
-                    "url": url,
-                    "limit": max_pages,
-                    "maxConcurrency": 1,
-                    "maxDiscoveryDepth": 1,
-                    "allowBackwardLinks": False,
-                    "ignoreSitemap": True,
-                    "scrapeOptions": {
-                        "formats": ["markdown"],
-                        "onlyMainContent": True,
-                        "timeout": 10_000,
-                    },
-                },
+                payload,
                 timeout_seconds=max(0.001, deadline - self.clock()),
             )
             crawl_id = created.get("id")

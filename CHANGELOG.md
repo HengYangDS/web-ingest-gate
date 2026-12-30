@@ -42,6 +42,10 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Changed
 
+- The Firecrawl crawl job for a crawl request now receives the admitted robots decision's
+  positive crawl delay as the top-level `delay` in seconds between scrapes when
+  `robots.respect_crawl_delay` is true; a browser request and a declaration that does not
+  respect crawl delay send no `delay`.
 - The Firecrawl topology startup time now counts against the request timeout budget: the adapter
   call for a browser or crawl request receives the time left after the preflight fetch sequence
   and the topology startup, and a topology whose startup uses the remaining budget is removed
