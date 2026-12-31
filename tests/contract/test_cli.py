@@ -369,6 +369,8 @@ class VerifyReceiptTests(unittest.TestCase):
             document = json.loads(printed.getvalue())
             self.assertIs(document["ok"], True)
             self.assertEqual(document["verified"], "true")
+            self.assertEqual(document["receipt_kind"], "staged")
+            self.assertNotIn("promotion_state", document)
 
             tampered = json.loads(staged.read_text(encoding="utf-8"))
             tampered["final_url"] = "https://example.com/elsewhere"
@@ -390,6 +392,49 @@ class VerifyReceiptTests(unittest.TestCase):
             document = json.loads(printed.getvalue())
             self.assertIs(document["ok"], False)
             self.assertIn("signature_invalid", document["problem"]["evidence"])
+
+    def test_verify_receipt_reports_each_kind_and_refuses_a_non_receipt(self):
+        import hashlib
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from web_ingestion.cli import main
+        from web_ingestion.integrity import load_issuer, sign_record
+        from web_ingestion.staging import StageStore
+
+        def verify(path, key):
+            printed = io.StringIO()
+            arguments = ["verify-receipt", "--receipt", str(path), "--public-key", str(key)]
+            with redirect_stdout(printed):
+                code = main([*arguments, "--json"])
+            return code, json.loads(printed.getvalue())
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            store = StageStore(root)
+            staged = store.stage(self._record())
+            promoted = store.promote(staged, explicit_confirmation=True)
+            refusal = store.record_refusal(
+                stage="allowlist",
+                reason="workload_not_authorized",
+                requested_url_sha256=hashlib.sha256(b"https://example.com/").hexdigest(),
+                purpose="fixture",
+                mode="static",
+            )
+            signed = sign_record({"note": "not a receipt"}, load_issuer(root / "issuer"))
+            non_receipt = root / "non-receipt.json"
+            non_receipt.write_text(json.dumps(signed), encoding="utf-8")
+            key = root / "issuer" / "ed25519.pub.pem"
+            for path, kind in ((staged, "staged"), (promoted, "promoted"), (refusal, "refusal")):
+                code, document = verify(path, key)
+                self.assertEqual((code, document["receipt_kind"]), (0, kind))
+                self.assertNotIn("promotion_state", document)
+            code, document = verify(non_receipt, key)
+            self.assertEqual(code, 1)
+            self.assertIn("receipt_kind_unknown", document["problem"]["evidence"])
 
     def test_a_receipt_signed_by_another_issuer_is_refused(self):
         import io

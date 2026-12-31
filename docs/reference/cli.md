@@ -28,8 +28,9 @@ container starts, then run one disposable, loopback-only Firecrawl topology unde
 and remove it after the request. `prepare-rag` verifies the promoted receipt against `--public-key` and writes a `sink: null`
 bridge manifest; it never delivers content to a RAG sink. `validate-workloads` runs the reviewed workload set described in
 [Runtime Validation](runtime-validation.md). `verify-receipt` checks one staged, promoted or
-refusal receipt against the issuer public key at `<stage-root>/issuer/ed25519.pub.pem` and needs no
-network. `attest-receipt` verifies the receipt with the stage-root issuer key and writes its in-toto
+refusal receipt against the public key file given by `--public-key` (a stage root's issuer key
+is `<stage-root>/issuer/ed25519.pub.pem`), reports its `receipt_kind` as `staged`, `promoted` or
+`refusal` and needs no network. `attest-receipt` verifies the receipt with the stage-root issuer key and writes its in-toto
 Statement v1 in a DSSE envelope to `--out`; `verify-attestation` verifies that envelope offline
 against a public key file. `ingest` admits only a request that matches an authorized workload; an admitted crawl
 prints `stage_receipt` for the first page and `stage_receipts` for all admitted pages, and every

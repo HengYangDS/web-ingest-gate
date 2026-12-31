@@ -42,6 +42,9 @@ All notable changes to Web Ingest Gate are recorded here. The format follows
 
 ### Changed
 
+- `web-ingest verify-receipt` reports `receipt_kind` (`staged`, `promoted` or `refusal`) in place
+  of `promotion_state`, and refuses a signed document that is none of the three receipt kinds with
+  `receipt_kind_unknown`.
 - The secret scan covers every commit reachable from any ref except ETHOS's tool-state ref:
   `gitleaks` receives `--log-opts "--full-history --exclude=refs/ethos/attestations-set --all"`
   in the proof gate and in `mise run check`. Branches, tags and remote-tracking refs are scanned

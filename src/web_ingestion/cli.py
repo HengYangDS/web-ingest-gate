@@ -19,7 +19,7 @@ from .policy import PromotionError
 from .presentation import Problem, Result, emit
 from .runtime import RuntimeFailure, stage_with_firecrawl
 from .schema import SchemaValidationError
-from .staging import StageStore
+from .staging import StageStore, receipt_kind
 from .validation import ValidationFailure, validate_authorized_workloads
 
 REFUSAL_IMPACT = {
@@ -221,7 +221,7 @@ def _execute(args: argparse.Namespace) -> Result:
             fields=(
                 ("receipt", str(args.receipt)),
                 ("verified", "true"),
-                ("promotion_state", str(document.get("promotion_state"))),
+                ("receipt_kind", receipt_kind(document)),
             ),
         )
     if args.command == "attest-receipt":

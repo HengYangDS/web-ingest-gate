@@ -32,6 +32,16 @@ def utc_now() -> str:
     return datetime.now(UTC).isoformat()
 
 
+def receipt_kind(document: dict[str, Any]) -> str:
+    """Name the tracked receipt schema a verified document is: staged, promoted or refusal."""
+    if "refusal_id" in document:
+        return "refusal"
+    state = document.get("promotion_state")
+    if state in ("staged", "promoted"):
+        return state
+    raise IntegrityError("receipt_kind_unknown")
+
+
 def validate_stage_record(record: dict[str, object]) -> None:
     missing = sorted(STAGE_REQUIRED_FIELDS - record.keys())
     if missing:
