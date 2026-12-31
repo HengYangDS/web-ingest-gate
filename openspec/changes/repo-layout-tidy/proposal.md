@@ -30,8 +30,9 @@ found several places where the tree, the declarations and the checks disagree:
   against a temporary documentation tree.
 - Remove the two tracked `.gitkeep` placeholders.
 - Move the benchmark case table to `tools/benchmark/framework-comparison-cases.json` beside its
-  only reader and update that reader; state the benchmark lane's ownership in the topology
-  document.
+  only reader, declare it `ethos-role=data` in `.gitattributes` so static analysis treats it as
+  data and not unqualified tool code, and update that reader; state the benchmark lane's
+  ownership in the topology document.
 - `.ethos/profile.toml` material paths name every canonical documentation home and every retained
   evidence class, and drop the nonexistent `.ethos/workspace.toml`; the boundary test pins the
   complete set.
@@ -60,6 +61,6 @@ None. `skip_specs: true` applies.
 `system/projections/framework-comparison-cases.json` to
 `tools/benchmark/framework-comparison-cases.json`,
 `tools/benchmark/run_framework_comparison.py`, `.ethos/profile.toml`,
-`tests/contract/test_ethos_boundary.py`, `system/surfaces.toml`,
+`tests/contract/test_ethos_boundary.py`, `system/surfaces.toml`, `.gitattributes`,
 `docs/architecture/controlled-web-ingestion-topology.md`, `tests/contract/test_cli.py`,
 `tests/contract/test_source_topology.py`.
