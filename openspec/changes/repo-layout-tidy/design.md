@@ -34,15 +34,17 @@ Non-Goals:
 
 - `CANONICAL` in `check_documentation.py` becomes the complete set of first-level `docs/`
   directories (`architecture`, `decisions`, `evidence`, `guides`, `history`, `plans`,
-  `reference`). A missing declared root and an undeclared existing root are both failures, so the
-  gate is a closed contract rather than a subset. The scan is a module function taking the
-  documentation root, so the test covers each failure with a temporary tree.
+  `reference`), and the gate also reads the top-level `docs/*.md` page, so the index page's
+  front matter and links are covered. A missing declared root and an undeclared existing root
+  are both failures, so the gate is a closed contract rather than a subset. The scan is a module
+  function taking the documentation root, so the test covers each failure with a temporary tree.
 - The case table moves to `tools/benchmark/framework-comparison-cases.json`; `load_case` reads it
   relative to its own module, so the tool owns both the table and its reader. The topology table
   for `system/projections/` stays as written because it now matches the directory.
-- `.ethos/profile.toml` material paths list every canonical document home and every evidence
-  class, the three ETHOS and toolchain declarations, `CHANGELOG.md`, the contract tests and
-  `openspec/**`. `test_ethos_boundary.py` asserts equality with that closed set.
+- `.ethos/profile.toml` material paths list the documentation index, every canonical document
+  home and every evidence class, the three ETHOS and toolchain declarations, `CHANGELOG.md`, the
+  contract tests and `openspec/**`. `test_ethos_boundary.py` asserts equality with that closed
+  set.
 - The topology's `system/surfaces.toml` row and the file's comment name the repository's runtime
   lanes rather than the product alone, because the benchmark lane reads `FIRECRAWL_ENDPOINT`.
 

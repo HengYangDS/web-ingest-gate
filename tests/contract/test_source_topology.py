@@ -53,12 +53,14 @@ class SourceTopologyTests(unittest.TestCase):
             run_framework_comparison.CASES_FILE,
             root / "tools" / "benchmark" / "framework-comparison-cases.json",
         )
-        for case in ("static", "javascript", "crawl"):
+        import json
+
+        cases = json.loads(run_framework_comparison.CASES_FILE.read_text(encoding="utf-8"))
+        self.assertEqual(sorted(cases), ["crawl", "javascript", "static"])
+        for case, expected in cases.items():
             with self.subTest(case=case):
-                self.assertEqual(
-                    sorted(run_framework_comparison.load_case(case)),
-                    ["max_pages", "per_origin_concurrency", "url"],
-                )
+                self.assertEqual(run_framework_comparison.load_case(case), expected)
+                self.assertEqual(sorted(expected), ["max_pages", "per_origin_concurrency", "url"])
 
     def test_ci_is_a_thin_projection_over_owner_scripts(self):
         root = Path(__file__).resolve().parents[2]

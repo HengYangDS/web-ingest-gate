@@ -179,7 +179,7 @@ def _display(path: Path) -> str:
 def documentation_failures(docs: Path) -> tuple[list[str], int]:
     """Return the root and document failures of one documentation tree and its page count."""
     failures: list[str] = []
-    paths: list[Path] = []
+    paths: list[Path] = list(docs.glob("*.md")) if docs.is_dir() else []
     for name in CANONICAL:
         directory = docs / name
         if not directory.is_dir():
@@ -204,14 +204,16 @@ def documentation_failures(docs: Path) -> tuple[list[str], int]:
 
 def main() -> int:
     configure_logging()
+    failures: list[str] = []
+    documents = 0
     try:
-        failures, documents = documentation_failures(ROOT / "docs")
+        root_failures, documents = documentation_failures(ROOT / "docs")
+        failures.extend(root_failures)
         for path in tracked_text_paths():
             if path.exists():
                 failures.extend(text_layout_failures(path))
     except (OSError, subprocess.SubprocessError, ValueError) as error:
-        failures = [f"documentation inputs could not be inspected: {error}"]
-        documents = 0
+        failures.append(f"documentation inputs could not be inspected: {error}")
     if failures:
         for failure in failures:
             logger.error(failure, extra={"check": "check-documentation"})

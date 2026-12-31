@@ -57,6 +57,7 @@ class EthosAdopterBoundaryTests(unittest.TestCase):
                     "docs/history/**",
                     "docs/plans/**",
                     "docs/reference/**",
+                    "docs/README.md",
                     ".ethos/profile.toml",
                     ".ethos/release.toml",
                     ".config/mise/config.toml",

@@ -4,10 +4,10 @@
 
 - [x] 1.1 Link the Plans directory in `docs/README.md`. Done when the link resolves under the
       documentation check.
-- [x] 1.2 Make `tools/ci/check_documentation.py` cover every `docs/` directory: add `history` to
-      `CANONICAL`, refuse an undeclared first-level `docs/` directory, and extract the root scan
-      into a function. Done when the temporary-tree test covers a missing root, an undeclared
-      root, missing front matter and a broken link.
+- [x] 1.2 Make `tools/ci/check_documentation.py` cover every `docs/` directory and the top-level
+      `docs/*.md` index: add `history` to `CANONICAL`, refuse an undeclared first-level `docs/`
+      directory, and extract the scan into a function. Done when the temporary-tree test covers a
+      missing root, an undeclared root, missing front matter and broken links.
 - [x] 1.3 Add the failing-case test to `tests/contract/test_documentation_format.py`. Done when
       it passes and the repository check passes.
 
