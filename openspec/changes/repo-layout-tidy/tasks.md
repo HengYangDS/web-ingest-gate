@@ -16,9 +16,10 @@
 - [x] 2.1 Remove the tracked `evidence/.gitkeep` and `evidence/claims/.gitkeep`. Done when
       `git ls-files '*.gitkeep'` names none.
 - [x] 2.2 Move `system/projections/framework-comparison-cases.json` to
-      `tools/benchmark/framework-comparison-cases.json` and read it from the tool's own directory.
-      Done when a contract test loads every case through `load_case` and `system/projections/`
-      holds only the route map and the Compose projection.
+      `tools/benchmark/framework-comparison-cases.json`, read it from the tool's own directory
+      and declare it `ethos-role=data` so static analysis does not treat it as unqualified tool
+      code. Done when a contract test loads every case through `load_case`, checks the carrier
+      role and `system/projections/` holds only the route map and the Compose projection.
 - [x] 2.3 Align `.ethos/profile.toml` material paths and `tests/contract/test_ethos_boundary.py`
       with the complete set of document homes and evidence classes, dropping
       `.ethos/workspace.toml`. Done when the test asserts the closed set and passes.

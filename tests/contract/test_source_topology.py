@@ -1,3 +1,4 @@
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -53,6 +54,20 @@ class SourceTopologyTests(unittest.TestCase):
             run_framework_comparison.CASES_FILE,
             root / "tools" / "benchmark" / "framework-comparison-cases.json",
         )
+        role = subprocess.run(
+            [
+                "git",
+                "check-attr",
+                "ethos-role",
+                "--",
+                "tools/benchmark/framework-comparison-cases.json",
+            ],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        self.assertTrue(role.endswith(": data"), role)
         import json
 
         cases = json.loads(run_framework_comparison.CASES_FILE.read_text(encoding="utf-8"))

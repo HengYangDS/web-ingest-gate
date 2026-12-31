@@ -40,7 +40,10 @@ Non-Goals:
   function taking the documentation root, so the test covers each failure with a temporary tree.
 - The case table moves to `tools/benchmark/framework-comparison-cases.json`; `load_case` reads it
   relative to its own module, so the tool owns both the table and its reader. The topology table
-  for `system/projections/` stays as written because it now matches the directory.
+  for `system/projections/` stays as written because it now matches the directory. The file is
+  declared `ethos-role=data` in `.gitattributes`: under `tools/** ethos-role=tooling` ETHOS treats
+  a non-code file as an unqualified code subject the static-analysis provider cannot claim, and
+  the first proof of this Change reported it unclaimed.
 - `.ethos/profile.toml` material paths list the documentation index, every canonical document
   home and every evidence class, the three ETHOS and toolchain declarations, `CHANGELOG.md`, the
   contract tests and `openspec/**`. `test_ethos_boundary.py` asserts equality with that closed

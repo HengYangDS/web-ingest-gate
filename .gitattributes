@@ -1,5 +1,7 @@
 # Repository tooling: authored static analysis applies, product behavior evidence does not.
 tools/** ethos-role=tooling
+# The benchmark case table is reviewed data read by the benchmark lane, not tool code.
+tools/benchmark/framework-comparison-cases.json ethos-role=data
 # Immutable records keep their captured bytes and names; ETHOS reads linguist-vendored as received.
 evidence/** linguist-vendored
 docs/evidence/chronicle/** linguist-vendored
