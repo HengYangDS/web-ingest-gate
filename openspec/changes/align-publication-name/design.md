@@ -6,8 +6,9 @@ DR-0006 (2026-12-26) renamed the repository from Controlled Web Ingestion to Web
 stated that current-state prose uses the new name. The rename Change edited the current-state
 documentation but missed the opening sentence of `docs/reference/publication.md`, which wraps the
 old name across two lines and therefore escaped a single-line search. The remaining occurrences
-of the old name are historical: the superseded DR-0004, its row in `docs/decisions/README.md`,
-the `CHANGELOG.md` entry recording the rename, and captured evidence records.
+of the old name are historical, among them the superseded DR-0004 and earlier decision records,
+their rows in `docs/decisions/README.md`, the `CHANGELOG.md` entry recording the rename, and
+captured evidence records.
 
 ## Goals / Non-Goals
 
