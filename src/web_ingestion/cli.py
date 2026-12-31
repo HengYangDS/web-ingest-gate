@@ -27,7 +27,8 @@ REFUSAL_IMPACT = {
     "promote": "The staging receipt was not promoted.",
     "prepare-rag": "No bridge manifest was written.",
     "validate-workloads": "No validation evidence was recorded.",
-    "verify-receipt": "The receipt was not verified against the supplied issuer key.",
+    "verify-receipt": "The receipt was not verified as a staged, promoted or refusal receipt "
+    "with the supplied issuer key.",
     "attest-receipt": "No DSSE attestation was written for the receipt.",
     "verify-attestation": "The attestation was not verified against the supplied issuer key.",
 }
