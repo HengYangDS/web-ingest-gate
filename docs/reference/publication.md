@@ -7,11 +7,10 @@ relations: {}
 
 # Publication Boundary
 
-This repository is a portable, body-redacted publication of Controlled Web
-Ingestion. It includes source, reviewed declarations, schemas, tests,
-documentation and curated evidence. It excludes raw responses, credentials,
-mutable logs, virtual environments, caches, container state and private runtime
-configuration.
+This repository is a portable, body-redacted publication of Web Ingest Gate. It
+includes source, reviewed declarations, schemas, tests, documentation and curated
+evidence. It excludes raw responses, credentials, mutable logs, virtual
+environments, caches, container state and private runtime configuration.
 
 GitHub is the repository's sole complete hosted repository and CI/CD plane. It
 must contain the reviewed candidate head before publication and must record its
