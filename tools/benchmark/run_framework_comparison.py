@@ -35,6 +35,7 @@ emit = _presentation.emit
 logger = _presentation.logger
 
 RUNTIME_DIR = ROOT / ".runtime"
+CASES_FILE = Path(__file__).resolve().parent / "framework-comparison-cases.json"
 REQUIRED_FIELDS = {
     "candidate",
     "case",
@@ -148,11 +149,7 @@ def safe_error(exc: BaseException) -> str:
 
 
 def load_case(name: str) -> dict[str, Any]:
-    cases = json.loads(
-        (ROOT / "system" / "projections" / "framework-comparison-cases.json").read_text(
-            encoding="utf-8"
-        )
-    )
+    cases = json.loads(CASES_FILE.read_text(encoding="utf-8"))
     if name not in cases:
         raise ValueError(f"unknown case {name!r}; expected one of {sorted(cases)}")
     return cases[name]

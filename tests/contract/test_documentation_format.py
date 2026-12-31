@@ -1,4 +1,5 @@
 import importlib.util
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
@@ -108,6 +109,30 @@ class DocumentationFormatTests(unittest.TestCase):
             encoding="utf-8",
         )
         self.assertEqual(CHECK_DOCUMENTATION.text_layout_failures(scratch), [])
+
+    def test_documentation_failures_refuse_missing_undeclared_and_malformed_pages(self):
+        scratch = ROOT / "build" / "runtime" / "work" / "documentation-kernel-fixture"
+        self.addCleanup(shutil.rmtree, scratch, ignore_errors=True)
+        for name in CHECK_DOCUMENTATION.CANONICAL:
+            (scratch / name).mkdir(parents=True, exist_ok=True)
+        (scratch / "undeclared").mkdir()
+        (scratch / "decisions" / "page.md").write_text("# No front matter\n", encoding="utf-8")
+        (scratch / "guides" / "page.md").write_text(
+            "---\nsubject: s\nrole: how-to\nstate: canonical\nrelations: {}\n---\n\n"
+            "[broken](missing.md)\n",
+            encoding="utf-8",
+        )
+        shutil.rmtree(scratch / "plans")
+        failures, count = CHECK_DOCUMENTATION.documentation_failures(scratch)
+        relative = scratch.relative_to(ROOT)
+        self.assertEqual(count, 2)
+        self.assertIn(f"canonical documentation root missing: {relative}/plans", failures)
+        self.assertIn(f"documentation root is not canonical: {relative}/undeclared", failures)
+        self.assertIn(
+            f"canonical document lacks complete front matter: {relative}/decisions/page.md",
+            failures,
+        )
+        self.assertIn(f"broken local link in {relative}/guides/page.md: missing.md", failures)
 
     def test_main_refuses_when_tracked_paths_cannot_be_listed(self):
         import io

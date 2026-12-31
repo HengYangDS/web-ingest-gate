@@ -41,6 +41,25 @@ class SourceTopologyTests(unittest.TestCase):
         self.assertEqual(list(document), ["schema_version", "ok", "problem"])
         self.assertIn("cannot read runtime module", document["problem"]["evidence"])
 
+    def test_benchmark_case_table_lives_with_its_reader(self):
+        from tools.benchmark import run_framework_comparison
+
+        root = Path(__file__).resolve().parents[2]
+        self.assertEqual(
+            sorted(path.name for path in (root / "system" / "projections").iterdir()),
+            ["firecrawl-isolated-compose.yaml", "routing.json"],
+        )
+        self.assertEqual(
+            run_framework_comparison.CASES_FILE,
+            root / "tools" / "benchmark" / "framework-comparison-cases.json",
+        )
+        for case in ("static", "javascript", "crawl"):
+            with self.subTest(case=case):
+                self.assertEqual(
+                    sorted(run_framework_comparison.load_case(case)),
+                    ["max_pages", "per_origin_concurrency", "url"],
+                )
+
     def test_ci_is_a_thin_projection_over_owner_scripts(self):
         root = Path(__file__).resolve().parents[2]
         for path in (

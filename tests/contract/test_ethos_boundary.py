@@ -40,21 +40,31 @@ class EthosAdopterBoundaryTests(unittest.TestCase):
         # repository needs no workspace binding.
         self.assertFalse((root / ".ethos" / "workspace.toml").exists())
 
-    def test_openspec_material_paths_cover_governance_closeout_artifacts(self):
+    def test_openspec_material_paths_cover_every_governed_home(self):
         root = Path(__file__).resolve().parents[2]
         profile = tomllib.loads((root / ".ethos" / "profile.toml").read_text(encoding="utf-8"))
-        material_paths = set(profile["openspec"]["material_paths"])
-        self.assertTrue(
-            {
-                "evidence/verification/**",
-                "evidence/claims/**",
-                "docs/evidence/**",
-                "docs/history/**",
-                "docs/reference/**",
-                "docs/plans/**",
-                "openspec/**",
-            }
-            <= material_paths
+        self.assertEqual(
+            sorted(profile["openspec"]["material_paths"]),
+            sorted(
+                [
+                    "evidence/benchmarks/**",
+                    "evidence/claims/**",
+                    "evidence/verification/**",
+                    "docs/architecture/**",
+                    "docs/decisions/**",
+                    "docs/evidence/**",
+                    "docs/guides/**",
+                    "docs/history/**",
+                    "docs/plans/**",
+                    "docs/reference/**",
+                    ".ethos/profile.toml",
+                    ".ethos/release.toml",
+                    ".config/mise/config.toml",
+                    "CHANGELOG.md",
+                    "tests/contract/**",
+                    "openspec/**",
+                ]
+            ),
         )
 
     def test_governance_closeout_capability_is_canonical_and_archive_only(self):

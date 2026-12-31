@@ -20,7 +20,15 @@ configure_logging = _presentation.configure_logging
 emit = _presentation.emit
 logger = _presentation.logger
 
-CANONICAL = ("architecture", "decisions", "evidence", "guides", "reference", "plans")
+CANONICAL = (
+    "architecture",
+    "decisions",
+    "evidence",
+    "guides",
+    "history",
+    "plans",
+    "reference",
+)
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)]+)\)")
 TEXT_SUFFIXES = frozenset({".json", ".jsonl", ".md", ".py", ".sh", ".toml", ".yaml", ".yml"})
 TEXT_FILENAMES = frozenset(
@@ -161,35 +169,49 @@ def has_required_front_matter(path: Path) -> bool:
     return {"subject", "role", "state", "relations"} <= fields
 
 
-def main() -> int:
-    configure_logging()
+def _display(path: Path) -> str:
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
+def documentation_failures(docs: Path) -> tuple[list[str], int]:
+    """Return the root and document failures of one documentation tree and its page count."""
     failures: list[str] = []
-    docs = ROOT / "docs"
     paths: list[Path] = []
     for name in CANONICAL:
         directory = docs / name
         if not directory.is_dir():
-            failures.append(f"canonical documentation root missing: docs/{name}")
+            failures.append(f"canonical documentation root missing: {_display(directory)}")
             continue
         paths.extend(directory.rglob("*.md"))
+    present = {path.name for path in docs.iterdir() if path.is_dir()} if docs.is_dir() else set()
+    for name in sorted(present - set(CANONICAL)):
+        failures.append(f"documentation root is not canonical: {_display(docs / name)}")
+    for path in sorted(paths):
+        if not has_required_front_matter(path):
+            failures.append(f"canonical document lacks complete front matter: {_display(path)}")
+        for href in LINK.findall(path.read_text(encoding="utf-8")):
+            target = href.split("#", 1)[0]
+            if not target or "://" in target or target.startswith("mailto:"):
+                continue
+            target_path = (path.parent / target).resolve()
+            if not target_path.exists():
+                failures.append(f"broken local link in {_display(path)}: {href}")
+    return failures, len(paths)
+
+
+def main() -> int:
+    configure_logging()
     try:
-        for path in sorted(paths):
-            if not has_required_front_matter(path):
-                failures.append(
-                    f"canonical document lacks complete front matter: {path.relative_to(ROOT)}"
-                )
-            for href in LINK.findall(path.read_text(encoding="utf-8")):
-                target = href.split("#", 1)[0]
-                if not target or "://" in target or target.startswith("mailto:"):
-                    continue
-                target_path = (path.parent / target).resolve()
-                if not target_path.exists():
-                    failures.append(f"broken local link in {path.relative_to(ROOT)}: {href}")
+        failures, documents = documentation_failures(ROOT / "docs")
         for path in tracked_text_paths():
             if path.exists():
                 failures.extend(text_layout_failures(path))
     except (OSError, subprocess.SubprocessError, ValueError) as error:
-        failures.append(f"documentation inputs could not be inspected: {error}")
+        failures = [f"documentation inputs could not be inspected: {error}"]
+        documents = 0
     if failures:
         for failure in failures:
             logger.error(failure, extra={"check": "check-documentation"})
@@ -211,7 +233,7 @@ def main() -> int:
         Result(
             command="check-documentation",
             ok=True,
-            fields=(("documents", len(paths)),),
+            fields=(("documents", documents),),
         )
     )
     return 0

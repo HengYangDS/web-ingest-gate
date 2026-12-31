@@ -175,7 +175,7 @@ The stable executable is a `web-ingest` console command defined in
 | `system/projections/`  | route map and disposable Compose projection                             |
 | `system/supply-chain/` | reviewed images and Firecrawl provenance records                        |
 | `system/schemas/`      | stage receipt, promotion receipt, bridge manifest, and evidence schemas |
-| `system/surfaces.toml` | native runtime surface inputs the product reads                         |
+| `system/surfaces.toml` | native runtime surface inputs the repository's runtime lanes read       |
 
 No secrets, runtime state, bodies, or generated result files belong here.
 
@@ -187,9 +187,9 @@ of the verification model that ETHOS ships, `.config/ci/pipeline.cue` instantiat
 hosted job installs the locked toolchain with mise and runs the full ETHOS proof, so the pipeline
 stays a thin projection over those scripts rather than a copy of Python, shell, security, or
 documentation logic. `tools/benchmark/` owns the
-framework comparison lane. The Firecrawl runtime lifecycle and workload validation belong to the
-product (`web-ingest`), and image acquisition is the native `docker compose pull --policy always`
-of the reviewed digests.
+framework comparison lane and its case table. The Firecrawl runtime lifecycle and workload
+validation belong to the product (`web-ingest`), and image acquisition is the native
+`docker compose pull --policy always` of the reviewed digests.
 
 ## 5. Documentation and Evidence Kernel
 

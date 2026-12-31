@@ -297,10 +297,6 @@ STATIC_ARGS = [
 ]
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class VerifyReceiptTests(unittest.TestCase):
     def _record(self):
         import hashlib
@@ -555,3 +551,7 @@ class VerifyReceiptTests(unittest.TestCase):
             self.assertIn(
                 "dsse_signature_invalid", json.loads(printed.getvalue())["problem"]["evidence"]
             )
+
+
+if __name__ == "__main__":
+    unittest.main()
