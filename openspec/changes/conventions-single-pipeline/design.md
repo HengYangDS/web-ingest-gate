@@ -17,8 +17,9 @@ carriers, or historical records that name the removed GitLab plane.
 
 ## Decisions
 
-- Name the file as "the one generated GitHub pipeline file" and "the pipeline file"; the two
-  sentences are the only current-state references to a pair of generated pipeline files.
+- Name the file as "the one generated GitHub pipeline file" and "the pipeline file", and in
+  `CONTRIBUTING.md` name the GitHub pipeline and its projection policy source, the two current
+  documents that spoke of a plural count or the wrong source.
 
 ## Risks / Trade-offs
 
