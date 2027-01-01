@@ -16,65 +16,60 @@ allowed schemes, allowed media types and the user agent, and `routing.json` owns
 per-mode page limits. Every receipt records `policy_version`, the SHA-256 digest of the three
 declarations.
 
-Response header names are matched case-insensitively: the gate reads `Location`, `Content-Type`
-and the TDM reservation header whatever the server's casing. Admission runs in order: target
-validation; allowlist match; robots.txt fetch and evaluation for
-the requested URL, including the `Content-Signal` directive; the TDM reservation file of the
-requested URL's origin; the page request with every redirect hop validated; media type; the TDM
-reservation header and HTML meta of the fetched response. Robots is decided before the page is
-fetched. Every redirect destination (each new canonical URL after the requested URL) has its
-robots.txt and `Content-Signal` evaluated before the destination request is made; the admitted
-receipt records the final destination's decision, its reason, the SHA-256 of the robots.txt bytes
-read and the crawl delay. A robots.txt
-response with a 4xx status is an unavailable file: the gate evaluates empty rules with the
-empty-file digest. A 5xx status is unreachable: the gate assumes complete disallow and refuses
-with reason `robots_unreachable:http_status:<code>`. The robots.txt read is bounded at 512 KiB.
-The group that applies is chosen by an exact, case-insensitive match of a robots.txt `user-agent`
-value against the gate's product token (the declared user agent before `/`). A value that only
-contains the token as a substring, the full user agent including its version and an empty value do
-not match; every group naming the token applies, with the allow and disallow rules combined, the
-last valid `Crawl-delay` winning and `Content-Signal` merged per signal with the later group
-winning, and the `*` group applies when none names the token.
-`Crawl-delay` is read from the robots.txt group that applies to the gate's user agent, specific
-groups before `*`, as whole or fractional decimal
-seconds (ASCII digits with an optional decimal fraction, for example `0.5`); a malformed,
-signed, negative or non-finite value is ignored.
-The request timeout is one deadline for the preflight fetch sequence: the robots.txt fetch, the
-TDM file fetch, the crawl-delay checks and waits, the page fetch with its redirect chain and the
-final-origin TDM file fetch all use the time left in `timeout_seconds` measured from the start of
-the preflight fetch sequence (robots.txt and TDM file fetches keep their 15-second cap within
-that budget). For a browser or crawl request the Firecrawl adapter call receives the time left
-in `timeout_seconds` after the preflight fetch sequence and the Firecrawl topology startup, not
-a fresh full timeout; topology startup counts against that budget, and when no time remains the
-request refuses under `handler` with reason `request_timeout` before the topology starts, or
-after tearing down a topology whose startup used the last of the budget. The page-level robots and TDM
-checks of a browser or crawl page happen after the adapter call and share one deadline of
-`timeout_seconds` measured from the start of that page's checks (each page starts its own
-deadline; the page's robots.txt and TDM fetches keep the 15-second cap within that budget).
-When `robots.respect_crawl_delay` is true and the robots decision for the requested URL reports a
+Response header names are matched case-insensitively: the gate reads `Location`, `Content-Type` and
+the TDM reservation header whatever the server's casing. Admission runs in order: target validation;
+allowlist match; robots.txt fetch and evaluation for the requested URL, including the
+`Content-Signal` directive; the TDM reservation file of the requested URL's origin; the page request
+with every redirect hop validated; media type; the TDM reservation header and HTML meta of the
+fetched response. Robots is decided before the page is fetched. Every redirect destination (each new
+canonical URL after the requested URL) has its robots.txt and `Content-Signal` evaluated before the
+destination request is made; the admitted receipt records the final destination's decision, its
+reason, the SHA-256 of the robots.txt bytes read and the crawl delay. A robots.txt response with a
+4xx status is an unavailable file: the gate evaluates empty rules with the empty-file digest. A 5xx
+status is unreachable: the gate assumes complete disallow and refuses with reason
+`robots_unreachable:http_status:<code>`. The robots.txt read is bounded at 512 KiB. The group that
+applies is chosen by an exact, case-insensitive match of a robots.txt `user-agent` value against the
+gate's product token (the declared user agent before `/`). A value that only contains the token as a
+substring, the full user agent including its version and an empty value do not match; every group
+naming the token applies, with the allow and disallow rules combined, the last valid `Crawl-delay`
+winning and `Content-Signal` merged per signal with the later group winning, and the `*` group
+applies when none names the token. `Crawl-delay` is read from the robots.txt group that applies to
+the gate's user agent, specific groups before `*`, as whole or fractional decimal seconds (ASCII
+digits with an optional decimal fraction, for example `0.5`); a malformed, signed, negative or
+non-finite value is ignored. The request timeout is one deadline for the preflight fetch sequence:
+the robots.txt fetch, the TDM file fetch, the crawl-delay checks and waits, the page fetch with its
+redirect chain and the final-origin TDM file fetch all use the time left in `timeout_seconds`
+measured from the start of the preflight fetch sequence (robots.txt and TDM file fetches keep their
+15-second cap within that budget). For a browser or crawl request the Firecrawl adapter call
+receives the time left in `timeout_seconds` after the preflight fetch sequence and the Firecrawl
+topology startup, not a fresh full timeout; topology startup counts against that budget, and when no
+time remains the request refuses under `handler` with reason `request_timeout` before the topology
+starts, or after tearing down a topology whose startup used the last of the budget. The page-level
+robots and TDM checks of a browser or crawl page happen after the adapter call and share one
+deadline of `timeout_seconds` measured from the start of that page's checks (each page starts its
+own deadline; the page's robots.txt and TDM fetches keep the 15-second cap within that budget). When
+`robots.respect_crawl_delay` is true and the robots decision for the requested URL reports a
 positive crawl delay, the gate waits that many seconds before the page request and gives the page
-fetch the remaining request timeout; a delay that leaves no room within the request timeout
-refuses under `robots` with reason `crawl_delay_exceeds_timeout` before the TDM file fetch, and a
-delay that no longer fits the budget left after the TDM file fetch refuses with the same stage
-and reason before sleeping. For a crawl request the Firecrawl crawl job also receives the
-admitted robots decision's positive crawl delay, through the same declaration check, as the
-top-level `delay` in seconds between scrapes; when the declaration does not respect crawl delay
-or the delay is not positive, the crawl payload omits `delay`. A browser request sends no crawl
-delay because the adapter fetches one page. The
-same rule applies to each redirect destination: after its robots and `Content-Signal` evaluation,
-the gate waits the destination's positive crawl delay within the remaining request timeout after
-the destination's robots fetch, before the destination request; a delay that leaves no room in
-that remaining budget refuses under `hop_robots` with reason `crawl_delay_exceeds_timeout` and
-the destination as `page_url`, before the destination request.
-A destination already evaluated in the same admission is not fetched again for robots or
-`Content-Signal`, but its declared crawl delay is waited before every request to it,
-including a redirect back to the requested URL or an earlier hop; when that cached delay
-leaves no room in the remaining request timeout the same `hop_robots` refusal applies.
-The gate reads
-`Content-Signal` (search, ai-input, ai-train; yes or no) from the robots.txt group that applies to
-its user agent, specific groups before `*`; `ingestion-policy.json` declares the signal it answers
-to (`ai-input`) and that a `no` refuses (`respect_no`). A refused signal at preflight writes a refusal receipt
-under `content_signal` before the page is fetched; a crawl page's refused signal writes
+fetch the remaining request timeout; a delay that leaves no room within the request timeout refuses
+under `robots` with reason `crawl_delay_exceeds_timeout` before the TDM file fetch, and a delay that
+no longer fits the budget left after the TDM file fetch refuses with the same stage and reason
+before sleeping. For a crawl request the Firecrawl crawl job also receives the admitted robots
+decision's positive crawl delay, through the same declaration check, as the top-level `delay` in
+seconds between scrapes; when the declaration does not respect crawl delay or the delay is not
+positive, the crawl payload omits `delay`. A browser request sends no crawl delay because the
+adapter fetches one page. The same rule applies to each redirect destination: after its robots and
+`Content-Signal` evaluation, the gate waits the destination's positive crawl delay within the
+remaining request timeout after the destination's robots fetch, before the destination request; a
+delay that leaves no room in that remaining budget refuses under `hop_robots` with reason
+`crawl_delay_exceeds_timeout` and the destination as `page_url`, before the destination request. A
+destination already evaluated in the same admission is not fetched again for robots or
+`Content-Signal`, but its declared crawl delay is waited before every request to it, including a
+redirect back to the requested URL or an earlier hop; when that cached delay leaves no room in the
+remaining request timeout the same `hop_robots` refusal applies. The gate reads `Content-Signal`
+(search, ai-input, ai-train; yes or no) from the robots.txt group that applies to its user agent,
+specific groups before `*`; `ingestion-policy.json` declares the signal it answers to (`ai-input`)
+and that a `no` refuses (`respect_no`). A refused signal at preflight writes a refusal receipt under
+`content_signal` before the page is fetched; a crawl page's refused signal writes
 `page_content_signal` before that page is staged, after the adapter has fetched it. Every staged
 receipt records `content_signal` with the signal name, the value (`yes`, `no` or `unspecified`) and
 the decision (`allowed`).
@@ -151,15 +146,15 @@ validate before writing. Each stage root owns an Ed25519 issuer key at
 promoted receipts carry `issuer_key_id` and `signature` over the canonical JSON of the record
 without the signature; `web-ingest verify-receipt` verifies a receipt offline against a public key
 file. `web-ingest attest-receipt` derives an in-toto Statement v1 (subject named by `final_url` with
-the `content_sha256` digest, the signed receipt as predicate) in a DSSE envelope
-(`payloadType: application/vnd.in-toto+json`) signed by the same issuer key over the DSSE
-pre-authentication encoding, and `web-ingest verify-attestation` verifies the envelope, statement
-type, subject digest and embedded receipt offline against a public key file. Promotion verifies the signature, admission fields and `policy_version` before promoting and
-re-signs the promoted record. Bridge preparation and in-memory delivery verify the promoted
-receipt against a caller-supplied public key and refuse a missing, tampered or foreign
-signature. A duplicate can be staged for audit but cannot be promoted; promotion
-and bridge preparation require confirmation. Receipts make no legal or regulatory claim; losing the
-issuer key prevents verifying older receipts from that stage root.
+the `content_sha256` digest, the signed receipt as predicate) in a DSSE envelope (`payloadType:
+application/vnd.in-toto+json`) signed by the same issuer key over the DSSE pre-authentication
+encoding, and `web-ingest verify-attestation` verifies the envelope, statement type, subject digest
+and embedded receipt offline against a public key file. Promotion verifies the signature, admission
+fields and `policy_version` before promoting and re-signs the promoted record. Bridge preparation
+and in-memory delivery verify the promoted receipt against a caller-supplied public key and refuse a
+missing, tampered or foreign signature. A duplicate can be staged for audit but cannot be promoted;
+promotion and bridge preparation require confirmation. Receipts make no legal or regulatory claim;
+losing the issuer key prevents verifying older receipts from that stage root.
 
 No receipt, refusal receipt, bridge manifest or evidence record may contain body, HTML, Markdown,
 raw response, credentials, cookies, authorization values or a private target. Top-level receipt

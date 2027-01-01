@@ -15,7 +15,7 @@ PINNED_IMAGE = re.compile(r"ghcr\.io/[\w.-]+/[\w.-]+:[\w.-]+@sha256:[0-9a-f]{64}
 
 
 def _verification_parameters(root):
-    """Return the parameters that ETHOS compiles into the Forge pipelines."""
+    """Return the parameters that ETHOS compiles into the GitHub pipeline."""
     text = (root / ".config" / "ci" / "verification.toml").read_text(encoding="utf-8")
     return tomllib.loads(text)
 
