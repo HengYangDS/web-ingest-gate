@@ -4,8 +4,9 @@
 
 `docs/guides/adopter-governance.md` tells a contributor, before apply, to run "the Python and
 GitHub projection dry-runs against the exact branch HEAD". The installed ETHOS 0.3.0-beta.3 offers
-no such commands: `ethos --help` lists status, plan, prove, land, publish, adopt, lane, host,
-attestation and mcp. `ethos lane project` generates every declared native projection, this
+no such commands: `ethos --help` lists adopt, attestation, host, land, mcp, plan, prove,
+publish and status, and `ethos lane --help` lists lane operations. `ethos lane project`
+generates every declared native projection, this
 repository declares only the GitHub pipeline in `.config/checks/ci-projection/policy.toml`, and its
 preview (or `--check`) is the dry run. `ethos plan --root` compiles the plan for the branch HEAD.
 

@@ -2,7 +2,7 @@
 
 ## Context
 
-The sentence was written when ETHOS named per-host dry-runs for Python, GitHub and GitLab. The
+The sentence was written when ETHOS named projection dry-runs for Python, GitHub and GitLab. The
 GitLab mention was removed in 2026-12; the Python mention stayed. With ETHOS 0.3.0-beta.3 the
 repository declares one native projection (the GitHub pipeline) and `ethos lane project --check`
 is its drift check; `ethos plan --root` previews the plan.
@@ -20,8 +20,8 @@ Non-Goals: changing ETHOS or the guide's other sentences.
 
 ## Risks / Trade-offs
 
-- If a later ETHOS adds another declared projection, `ethos lane project` already covers every
-  declared projection, so the sentence stays true.
+- If a later ETHOS adds another declared projection, `ethos lane project` already checks every
+  declared projection, currently the GitHub pipeline, so the guide stays true.
 
 ## Migration
 
