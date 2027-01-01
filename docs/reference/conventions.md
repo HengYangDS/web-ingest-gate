@@ -70,9 +70,9 @@ as increments:
   `pyproject.toml`.
 
 OpenSpec's configuration, its specifications and each active Change belong to OpenSpec,
-and the two generated pipeline files to the CUE projection, so no formatter rewrites them.
+and the one generated GitHub pipeline file to the CUE projection, so no formatter rewrites it.
 ETHOS's Markdown lint still checks the spacing and emphasis of the OpenSpec Markdown, the
-projection check still regenerates the pipeline files, and no check judges the OpenSpec
+projection check still regenerates the pipeline file, and no check judges the OpenSpec
 carriers' layout.
 
 Immutable records keep their captured bytes and are not formatter inputs. ETHOS keeps
