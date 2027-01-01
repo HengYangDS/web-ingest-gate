@@ -11,9 +11,9 @@ relations:
 Purpose: list the decision records of Web Ingest Gate by number, with the status of each
 and the day it was decided.
 
-See also: the Docs Registry contract at `docs/governance/docs-registry.md`, which `ethos status
---json` names among the documentation sources; it fixes this page's form and the metadata, body and
-marks of each record.
+See also: the Docs Registry contract that the installed ETHOS product ships as
+`docs/governance/docs-registry.md`, which `ethos status --json` names among the documentation
+sources; it fixes this page's form and the metadata, body and marks of each record.
 
 | Record                                                                                                                                 | Status                       | Date       |
 | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ---------- |
