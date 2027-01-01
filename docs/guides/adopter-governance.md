@@ -16,10 +16,11 @@ ethos plan --root <repository-root>
 ethos prove --root <repository-root>
 ```
 
-Before apply, run the Python and GitHub projection dry-runs against the exact
-branch HEAD. Review every proposed path. Apply only a conflict-free, head-bound
-plan with a rollback list. ETHOS proof is local governance evidence; GitHub
-Actions remains the hosted observation.
+Before apply, preview the plan against the exact branch HEAD with `ethos plan --root
+<repository-root>` and check the generated GitHub pipeline with `ethos lane project --check --root
+<repository-root>`. Review every proposed path. Apply only a conflict-free, head-bound plan with a
+rollback list. ETHOS proof is local governance evidence; GitHub Actions remains the hosted
+observation.
 
 ## Delivery train
 
