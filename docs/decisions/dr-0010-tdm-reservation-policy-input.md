@@ -15,11 +15,11 @@ relations:
 
 ## Context
 
-The expert committee of 2026-12-26 listed TDM beside robots and Content-Signal as a policy input
-an admission predicate must read. DR-0009 added Content-Signal. On 2026-12-28 the owner instructed
-to continue with the next item (「继续推进下一项」). The W3C TDM Reservation Protocol declares
-`tdm-reservation` (`1` rights reserved, `0` not reserved) in the origin's `/.well-known/tdmrep.json`,
-the response header and the HTML meta element, in that processing order.
+The expert committee of 2026-12-26 listed TDM beside robots and Content-Signal as a policy input an
+admission predicate must read. DR-0009 added Content-Signal. On 2026-12-28 the owner instructed to
+continue with the next item (「继续推进下一项」). The W3C TDM Reservation Protocol declares `tdm-reservation`
+(`1` rights reserved, `0` not reserved) in the origin's `/.well-known/tdmrep.json`, the response
+header and the HTML meta element, in that processing order.
 
 ## Decision
 

@@ -14,18 +14,21 @@ relations:
 
 # DR-0003: Operate GitHub and GitLab as independent delivery planes
 
-> Superseded by [DR-0005](dr-0005-github-sole-hosted-delivery.md) on 2026-12-23. This record no longer governs.
+> Superseded by [DR-0005](dr-0005-github-sole-hosted-delivery.md) on 2026-12-23. This record
+> no longer governs.
 
 ## Context
 
-> Superseded by [DR-0005](dr-0005-github-sole-hosted-delivery.md) on 2026-12-23. This record no longer governs.
+> Superseded by [DR-0005](dr-0005-github-sole-hosted-delivery.md) on 2026-12-23. This record
+> no longer governs.
 
 Controlled Web Ingestion is published through two forges, GitHub and GitLab,
 and each forge has its own review, branch protection and hosted CI.
 
 ## Decision
 
-> Superseded by [DR-0005](dr-0005-github-sole-hosted-delivery.md) on 2026-12-23. This record no longer governs.
+> Superseded by [DR-0005](dr-0005-github-sole-hosted-delivery.md) on 2026-12-23. This record
+> no longer governs.
 
 GitHub and GitLab are each complete, first-class repositories for Controlled
 Web Ingestion. Each carries source, policy, schemas, documentation, evidence,
@@ -61,7 +64,8 @@ records the request as merged. Neither platform's result publishes the other's
 
 ## Alternatives Rejected
 
-> Superseded by [DR-0005](dr-0005-github-sole-hosted-delivery.md) on 2026-12-23. This record no longer governs.
+> Superseded by [DR-0005](dr-0005-github-sole-hosted-delivery.md) on 2026-12-23. This record
+> no longer governs.
 
 - **GitHub as snapshot/mirror:** rejected because it hides CI/CD and protection
   drift behind a shallow copy.
@@ -73,7 +77,8 @@ records the request as merged. Neither platform's result publishes the other's
 
 ## Consequences and Boundary
 
-> Superseded by [DR-0005](dr-0005-github-sole-hosted-delivery.md) on 2026-12-23. This record no longer governs.
+> Superseded by [DR-0005](dr-0005-github-sole-hosted-delivery.md) on 2026-12-23. This record
+> no longer governs.
 
 - `.github/workflows/verify.yml` and `.gitlab-ci.yml` are thin, independent
   host projections over the same owner scripts under `tools/ci/`, generated
@@ -97,7 +102,8 @@ records the request as merged. Neither platform's result publishes the other's
 
 ## Evidence and Revisit
 
-> Superseded by [DR-0005](dr-0005-github-sole-hosted-delivery.md) on 2026-12-23. This record no longer governs.
+> Superseded by [DR-0005](dr-0005-github-sole-hosted-delivery.md) on 2026-12-23. This record
+> no longer governs.
 
 Revisit only when one platform's branch-protection model, hosted runner
 contract, repository ownership, or security boundary changes. A convenience

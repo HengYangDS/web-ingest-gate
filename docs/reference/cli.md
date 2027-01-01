@@ -13,7 +13,8 @@ relations: {}
 web-ingest ingest --url URL --purpose TEXT --mode static|browser|crawl \
   --max-pages N --timeout-seconds N --stage-root ABSOLUTE_PATH [--json]
 web-ingest promote --stage-root ABSOLUTE_PATH --receipt RECEIPT --confirm [--json]
-web-ingest prepare-rag --bridge-root ABSOLUTE_PATH --receipt RECEIPT --public-key PUBLIC_KEY_PEM --confirm [--json]
+web-ingest prepare-rag --bridge-root ABSOLUTE_PATH --receipt RECEIPT \
+  --public-key PUBLIC_KEY_PEM --confirm [--json]
 web-ingest validate-workloads --evidence ABSOLUTE_PATH [--json]
 web-ingest verify-receipt --receipt RECEIPT --public-key PUBLIC_KEY_PEM [--json]
 web-ingest attest-receipt --stage-root ABSOLUTE_PATH --receipt RECEIPT --out ATTESTATION [--json]

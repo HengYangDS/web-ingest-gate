@@ -14,7 +14,8 @@ relations:
 
 # DR-0004: Controlled Web Ingestion is the repository identity
 
-> Superseded by [DR-0006](dr-0006-web-ingest-gate-position.md) on 2026-12-26. This record no longer governs.
+> Superseded by [DR-0006](dr-0006-web-ingest-gate-position.md) on 2026-12-26. This record
+> no longer governs.
 
 This record was numbered 0000 until 2026-10-14. Decision identities are
 positive numbers, so it took the next unused one; no other record changed.

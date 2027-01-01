@@ -14,7 +14,8 @@ emits a body-redacted receipt; acquisition and extraction belong to replaceable
 adapters. It is neither a standing crawler nor a content store. A request proceeds only through:
 
 ```text
-intent -> policy -> route -> acquisition -> redacted receipt -> explicit promotion -> sinkless bridge -> evidence
+intent -> policy -> route -> acquisition -> redacted receipt -> explicit promotion ->
+sinkless bridge -> evidence
 ```
 
 ## First proof
