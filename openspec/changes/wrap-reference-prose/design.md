@@ -3,8 +3,9 @@
 ## Context
 
 Prettier runs with `proseWrap = "preserve"`, so lines longer than 100 columns are not rewrapped
-automatically; the last two Changes left six prose lines in `docs/reference/cli.md` and
-`docs/reference/contracts.md` above 100 columns. The helper docstring in
+automatically; the last two Changes left five prose lines in `docs/reference/cli.md` and
+`docs/reference/contracts.md` above 100 columns (the sixth, a fenced usage command, is left as
+written). The helper docstring in
 `tests/contract/test_ci_runtime_bootstrap.py` also kept the plural "the Forge pipelines" after
 the GitLab projection was removed.
 

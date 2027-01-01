@@ -146,15 +146,16 @@ validate before writing. Each stage root owns an Ed25519 issuer key at
 promoted receipts carry `issuer_key_id` and `signature` over the canonical JSON of the record
 without the signature; `web-ingest verify-receipt` verifies a receipt offline against a public key
 file. `web-ingest attest-receipt` derives an in-toto Statement v1 (subject named by `final_url` with
-the `content_sha256` digest, the signed receipt as predicate) in a DSSE envelope (`payloadType:
-application/vnd.in-toto+json`) signed by the same issuer key over the DSSE pre-authentication
-encoding, and `web-ingest verify-attestation` verifies the envelope, statement type, subject digest
-and embedded receipt offline against a public key file. Promotion verifies the signature, admission
-fields and `policy_version` before promoting and re-signs the promoted record. Bridge preparation
-and in-memory delivery verify the promoted receipt against a caller-supplied public key and refuse a
-missing, tampered or foreign signature. A duplicate can be staged for audit but cannot be promoted;
-promotion and bridge preparation require confirmation. Receipts make no legal or regulatory claim;
-losing the issuer key prevents verifying older receipts from that stage root.
+the `content_sha256` digest, the signed receipt as predicate) in a DSSE envelope
+(`payloadType: application/vnd.in-toto+json`) signed by the same issuer key over the DSSE
+pre-authentication encoding, and `web-ingest verify-attestation` verifies the envelope, statement
+type, subject digest and embedded receipt offline against a public key file. Promotion verifies the
+signature, admission fields and `policy_version` before promoting and re-signs the promoted
+record. Bridge preparation and in-memory delivery verify the promoted receipt against a
+caller-supplied public key and refuse a missing, tampered or foreign signature. A duplicate can be
+staged for audit but cannot be promoted; promotion and bridge preparation require confirmation.
+Receipts make no legal or regulatory claim; losing the issuer key prevents verifying older receipts
+from that stage root.
 
 No receipt, refusal receipt, bridge manifest or evidence record may contain body, HTML, Markdown,
 raw response, credentials, cookies, authorization values or a private target. Top-level receipt
