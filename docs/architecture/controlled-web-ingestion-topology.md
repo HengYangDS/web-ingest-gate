@@ -169,13 +169,13 @@ The stable executable is a `web-ingest` console command defined in
 
 `system/` holds declarative, reviewed repository truth:
 
-| Root                   | Contents                                                                |
-| ---------------------- | ----------------------------------------------------------------------- |
-| `system/policies/`     | ingestion policy and authorized workload declarations                   |
-| `system/projections/`  | route map and disposable Compose projection                             |
-| `system/supply-chain/` | reviewed images and Firecrawl provenance records                        |
-| `system/schemas/`      | stage receipt, promotion receipt, bridge manifest, and evidence schemas |
-| `system/surfaces.toml` | native runtime surface inputs the repository's runtime lanes read       |
+| Root                   | Contents                                                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `system/policies/`     | ingestion policy and authorized workload declarations                                                                          |
+| `system/projections/`  | route map and disposable Compose projection                                                                                    |
+| `system/supply-chain/` | reviewed images and Firecrawl provenance records                                                                               |
+| `system/schemas/`      | policy, authorized workloads, routing, staged receipt, promoted receipt, refusal receipt, bridge manifest and evidence schemas |
+| `system/surfaces.toml` | native runtime surface inputs the repository's runtime lanes read                                                              |
 
 No secrets, runtime state, bodies, or generated result files belong here.
 
