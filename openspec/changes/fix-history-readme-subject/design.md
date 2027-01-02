@@ -10,7 +10,8 @@ index alone moves.
 
 ## Goals / Non-Goals
 
-Goal: every current-state documentation index names its subject under `web-ingest-gate`.
+Goal: every current-state documentation index outside the captured record roots names its
+subject under `web-ingest-gate`.
 
 Non-Goals: rewriting DR-0001 to DR-0005, the captured history and evidence records, or the prose
 of the index.
@@ -22,7 +23,7 @@ of the index.
 ## Risks / Trade-offs
 
 - A reader that looked up the index by its old subject would need the new value; no tracked file
-  names the old subject.
+  outside this Change names the old subject.
 
 ## Migration
 
