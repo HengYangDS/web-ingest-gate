@@ -1,5 +1,5 @@
 ---
-subject: controlled-web-ingestion:history
+subject: web-ingest-gate:history
 role: index
 state: canonical
 relations: {}
